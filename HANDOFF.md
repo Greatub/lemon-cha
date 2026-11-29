@@ -5,8 +5,8 @@
 ## 当前发布状态
 
 - 项目：Chrome AI 聊天扩展 lemon cha，原生 HTML/CSS/JS，零第三方运行时依赖；遵循 `AGENTS.md` 与 `docs/design.md`。
-- 版本：源码与 Chrome ZIP 均为 0.2.8，发布分支 `codex/release-0.2.8`，正在同步 GitHub 与 Chrome 商店。
-- 2026-11-29 已确认商店公开版为 0.2.7；商店已接收 0.2.8 ZIP，当前等待替换截图和最终提交审核。
+- 版本：源码与 Chrome ZIP 均为 0.2.8，发布分支 `codex/release-0.2.8`；GitHub 发布入口：[Release v0.2.8](https://github.com/Greatub/lemon-cha/releases/tag/v0.2.8)，附件与商店使用相同 ZIP。
+- 2026-11-29 已确认商店公开版为 0.2.7；商店已接收 0.2.8 ZIP 与五张新截图，并显示“Your extension was submitted for review”；已启用审核通过后自动发布。公开页需等待审核完成。
 - ZIP：`dist/lemon-cha-extension-0.2.8.zip`，3,263,928 bytes，14 个运行文件，SHA-256 `aff752d978dd664b3f1683b04fe52ab990f59eaf16de4fb3227a5c1a685a58a2`。逐文件匹配本次构建；无新增权限，敏感信息扫描未发现密钥、邮箱、个人路径或测试凭据。
 - [0.2.8 发布记录](chrome-store/release/0.2.8.md)、[发布清单](chrome-store/release/release-checklist.md)。Firefox 暂不推进，仅发布 Chrome 包。
 
@@ -24,7 +24,7 @@
 
 五张 0.2.8 截图已生成并逐张审核，统一放在 `chrome-store/assets/screenshots/`，两个 README 共用。主对话、预设预览、翻译、模型设置和 Side Panel 均使用虚构内容，API Key 为空。全部为 1280×800 RGB JPEG，满足后台最多五张的要求。Side Panel 为真实 400px 界面与虚构阅读页的组合示意，不代表自动读取网页。
 
-旧 `chrome-store/Untitled-1.png` / `Untitled-2.png` 已由有描述性文件名的新图替代，历史版本可从 Git 追溯。商店替换等待执行时确认；v2 图标、小封面和标题图保留。
+旧 `chrome-store/Untitled-1.png` / `Untitled-2.png` 已由有描述性文件名的新图替代，历史版本可从 Git 追溯。已按用户确认移除两张旧截图并上传五张新图，后台预览与保存成功；v2 图标、小封面和标题图保留。
 
 下次有界面变化时应同步更新截图、README 与商店素材，不能只更新 ZIP。
 

@@ -8,9 +8,9 @@
 - [x] Five current screenshots visually reviewed, 1280×800 RGB JPEG, fictional content and empty API key.
 - [x] Both READMEs and asset documentation use the new screenshots; two early screenshots removed.
 - [x] Chrome Web Store accepted the 0.2.8 ZIP; public version confirmed as 0.2.7.
-- [ ] Replace store screenshots and save the draft, retaining v2 icon and promotional tiles.
-- [ ] Submit for review with automatic publication after approval.
-- [ ] Push repository, merge release PR and publish GitHub Release v0.2.8 with the identical ZIP.
+- [x] Replace store screenshots and save the draft, retaining v2 icon and promotional tiles.
+- [x] Submit for review with automatic publication after approval; dashboard success confirmed.
+- GitHub release artifact: [v0.2.8](https://github.com/Greatub/lemon-cha/releases/tag/v0.2.8), using the identical ZIP.
 
 Live paid-provider calls and local Ollama availability have not been tested. Context estimates are conservative; unknown gateways keep generic behavior.
 
@@ -20,13 +20,13 @@ Live paid-provider calls and local Ollama availability have not been tested. Con
 - No changes to permissions, host permissions, data destinations, or remote-code behavior.
 - Chrome Web Store accepted the 0.2.7 ZIP and confirmed submission for review on November 26, 2026. Automatic publication after approval is enabled. The currently published version remains 0.2.6 until approval.
 
-## Required before the next Chrome submission
+## Historical screenshot requirement — fulfilled in 0.2.8
 
-- [ ] Replace the existing store screenshots with current UI screenshots; the 0.2.7 submission retained the previous two screenshots.
-- [ ] Show the sidebar preset shortcuts, inline preset tag with the cancel button on its right, updated model selector, and Side Panel layout.
-- [ ] Use fictional demo content and remove API keys, account details, private conversations, and unrelated desktop content.
-- [ ] Use 1280×800 or 640×400 JPEG / 24-bit PNG without alpha, up to five screenshots; confirm requirements in the dashboard.
-- [ ] Preserve the existing v2 store icon and promotional tiles, then save the draft and verify the new images before submitting the next package.
+- [x] Replace the existing store screenshots with current UI screenshots; 0.2.8 replaces the two screenshots retained in 0.2.7.
+- [x] Show the sidebar preset shortcuts, inline preset tag with the cancel button on its right, updated model selector, and Side Panel layout.
+- [x] Use fictional demo content and remove API keys, account details, private conversations, and unrelated desktop content.
+- [x] Use 1280×800 or 640×400 JPEG / 24-bit PNG without alpha, up to five screenshots; confirm requirements in the dashboard.
+- [x] Preserve the existing v2 store icon and promotional tiles, then save the draft and verify the new images before submitting the next package.
 
 See [handoff](../../HANDOFF.md) and [model parameter audit](../../docs/model-preset-audit-2026-11-26.md) before choosing the scope of the next version.
 
