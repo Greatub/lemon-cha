@@ -12,9 +12,10 @@ function loadBackground(fetch = () => assert.fail("Unexpected network request"),
   return runInNewContext(`${source}
     ({
       BG_TEXT, bt, normalizeConfig, readServerSentEvents, readNewlineJson,
-      handleChatRequest, handleChatStream, openChatWorkspace
+      handleChatRequest, handleChatStream, openChatWorkspace, checkModelHealth, generateChatTitle
     })
   `, {
+    ModelParameters: require("../src/model-parameters.js"),
     chrome: {
       action: { onClicked: { addListener } },
       ...api,
@@ -248,4 +249,58 @@ test("background and interface locales have matching keys and background fallbac
   assert.equal(bt("unknown", "healthFailed"), BG_TEXT["en-US"].healthFailed);
   assert.equal(normalizeConfig({ language: "unknown" }).language, "en-US");
   assert.equal(bt("ja-JP", "apiKeyInvalid"), BG_TEXT["ja-JP"].apiKeyInvalid);
+});
+
+test("native model controls are shared by streaming, non-streaming, titles, and health checks", async () => {
+  const bodies = [];
+  const background = loadBackground((_url, options) => {
+    const body = JSON.parse(options.body);
+    bodies.push(body);
+    return body.stream ? byteChunks('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"length"}]}\n\n') : Response.json({ choices: [{ message: { content: "OK" } }] });
+  });
+  const config = { endpoint: "https://api.deepseek.com/chat/completions", model: "deepseek-flash", thinkingEnabled: false, temperature: 0, maxTokens: 4096 };
+  const messages = [{ role: "user", content: "Translate this text" }];
+  await background.handleChatRequest({ config, messages });
+  const events = await runStream(background, config, messages);
+  await background.generateChatTitle({ config, messages });
+  await background.checkModelHealth({ config });
+  assert.equal(bodies.length, 4);
+  for (const body of bodies) assert.deepEqual(body.thinking, { type: "disabled" });
+  assert.deepEqual(bodies.map((body) => body.max_tokens), [4096, 4096, 256, 128]);
+  assert.equal(bodies[0].temperature, 0);
+  assert.equal(events.at(-1).meta.finishReason, "length");
+});
+
+test("Ollama explicitly disables thinking and retries unsupported false once", async () => {
+  const bodies = [];
+  const background = loadBackground((_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return bodies.length === 1 ? Response.json({ error: "unknown think option" }, { status: 400 }) : Response.json({ message: { content: "OK" } });
+  });
+  const config = { endpoint: "http://127.0.0.1:11434/api/chat", model: "local", apiFormat: "ollama", thinkingEnabled: false };
+  await background.handleChatRequest({ config, messages: [{ role: "user", content: "Hello" }] });
+  assert.deepEqual(bodies.map((body) => body.think), [false, undefined]);
+});
+
+test("Kimi reasoning history and OpenAI token fields reach actual stream request bodies", async () => {
+  const cases = [
+    { endpoint: "https://api.moonshot.ai/v1/chat/completions", model: "kimi-k3.1-pro", outputField: "max_tokens", effort: "low", keepReasoning: true },
+    { endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-6.1-terra", outputField: "max_completion_tokens", effort: "none", keepReasoning: false }
+  ];
+  for (const item of cases) {
+    let body;
+    const background = loadBackground((_url, options) => {
+      body = JSON.parse(options.body);
+      return byteChunks('data: {"choices":[{"delta":{"content":"OK"}}]}\n\n');
+    });
+    await runStream(background, { ...item, temperature: 0.7, maxTokens: 8192 }, [
+      { role: "user", content: "First" },
+      { role: "assistant", content: "Answer", reasoning_content: "Prior reasoning" },
+      { role: "user", content: "Next" }
+    ]);
+    assert.equal(body[item.outputField], 8192);
+    assert.equal(body.reasoning_effort, item.effort);
+    assert.equal(body.temperature, undefined);
+    assert.equal(body.messages[1].reasoning_content, item.keepReasoning ? "Prior reasoning" : undefined);
+  }
 });

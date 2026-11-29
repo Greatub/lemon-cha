@@ -7,6 +7,7 @@ const syntaxOnly = process.argv.includes("--syntax-only");
 const target = parseTarget(process.argv);
 
 const runtimeFiles = [
+  "src/model-parameters.js",
   "background.js",
   "popup.js",
   "local-ollama-proxy.js",
@@ -91,7 +92,7 @@ function createManifestForTarget(baseManifest, browserTarget) {
     delete manifest.side_panel;
     manifest.permissions = manifest.permissions.filter((permission) => permission !== "sidePanel");
     manifest.background = {
-      scripts: [baseManifest.background?.service_worker].filter(Boolean)
+      scripts: ["src/model-parameters.js", baseManifest.background?.service_worker].filter(Boolean)
     };
     manifest.browser_specific_settings = {
       ...(manifest.browser_specific_settings || {}),

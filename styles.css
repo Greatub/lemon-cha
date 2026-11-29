@@ -2960,3 +2960,10 @@ body.side-panel {
   margin-bottom: var(--space-sm);
   padding-bottom: var(--space-sm);
 }
+
+.model-parameter-notice {
+  margin: 0;
+  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}

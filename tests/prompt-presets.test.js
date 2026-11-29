@@ -28,6 +28,7 @@ function loadPresets() {
   ].join("\n");
   const requests = [];
   const api = runInNewContext(`${functions}\n({ applyPromptPreset, selectedPromptPresetSnapshot, composePresetPrompt, serializeContextMessages, regenerateFromMessage })`, {
+    ModelParameters: require("../src/model-parameters.js"),
     state, els,
     getPromptTemplate: (id) => templates.get(id),
     localizedTemplateName: (template) => template.name,
