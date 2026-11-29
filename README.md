@@ -12,6 +12,20 @@ lemon cha is a lightweight Chrome and Firefox extension that opens a dedicated A
 - Local Ollama requests include a direct-connect fallback that normalizes the local origin path.
 - The interface supports streaming output, stop generation, Markdown rendering, copyable code blocks, multi-session history, folders, rename/delete actions, Markdown export, and JSON import/export.
 
+## Screenshots
+
+Current 0.2.8 interface with fictional demo content. Side Panel is shown at 400px beside a fictional reading page; this is a composed illustration, not automatic page extraction.
+
+![Chat workspace](chrome-store/assets/screenshots/chat-main-1280x800.jpg)
+
+![Inline prompt preset and instructions](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
+
+![Translation chat](chrome-store/assets/screenshots/translation-1280x800.jpg)
+
+![Model settings — API key empty](chrome-store/assets/screenshots/settings-models-1280x800.jpg)
+
+![Side Panel beside a demo reading page](chrome-store/assets/screenshots/side-panel-1280x800.jpg)
+
 ## Install locally in Chrome
 
 1. Open Chrome and visit `chrome://extensions/`.
@@ -62,6 +76,14 @@ If the API format is OpenAI-compatible and the endpoint only contains the domain
 Built-in provider presets include DeepSeek, OpenAI, Qwen DashScope, Kimi, SiliconFlow, OpenRouter, Groq, and local Ollama. The composer shows each service with its configured model name. Adding an API key or changing that model updates the existing service entry. Independently configured custom endpoints appear as their own entries; settings always retain the Custom entry for adding one.
 
 When you save an endpoint outside the built-in hosts in Chrome, grant access to its site in the Chrome prompt. If you later remove the grant, save the endpoint again to restore access.
+
+## Model parameter compatibility
+
+New configurations default to DeepSeek `deepseek-flash`, OpenAI `gpt-6.1-terra`, and Kimi `kimi-k3.1-pro`. Previously saved models, endpoints, and API keys are preserved; outdated model IDs receive a settings notice rather than being silently replaced.
+
+Known official endpoints use model-specific output fields, sampling limits, and native reasoning controls. Kimi models with mandatory reasoning show the thinking control as enabled and unavailable for toggling. Fixed or provider-managed temperature is disabled with an explanation. Unknown custom gateways retain the generic OpenAI-compatible request format.
+
+Context limits count user turns, retaining their assistant replies. Known context windows use a conservative UTF-8 byte estimate to remove whole older turns while reserving output space; this is not an exact tokenizer. Reply metadata indicates when output reaches its token limit. Local Ollama receives explicit thinking on/off where supported, with a single compatibility retry for unsupported `think` options.
 
 ## Conversation management
 

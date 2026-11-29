@@ -3,13 +3,13 @@ const MODEL_PRESETS = {
   deepseek: {
     provider: "custom",
     endpoint: "https://api.deepseek.com/chat/completions",
-    model: "deepseek-chat",
+    model: "deepseek-flash",
     apiFormat: "openai"
   },
   openai: {
     provider: "custom",
     endpoint: "https://api.openai.com/v1/chat/completions",
-    model: "gpt-4o-mini",
+    model: "gpt-6.1-terra",
     apiFormat: "openai"
   },
   qwen: {
@@ -21,7 +21,8 @@ const MODEL_PRESETS = {
   kimi: {
     provider: "custom",
     endpoint: "https://api.moonshot.ai/v1/chat/completions",
-    model: "kimi-k2-0711-preview",
+    model: "kimi-k3.1-pro",
+    maxTokens: 8192,
     apiFormat: "openai"
   },
   siliconflow: {
@@ -1985,6 +1986,55 @@ Object.assign(UI_TEXT["de-DE"], {
   "presetInputHint": "Inhalt zur Bearbeitung eingeben"
 });
 
+Object.assign(UI_TEXT["zh-CN"], {
+  "thinkingRequired": "此模型始终启用推理。",
+  "temperatureManaged": "温度由模型或当前推理模式管理。",
+  "outdatedModel": "此模型标识已陈旧，请核对服务商可用型号；现有配置已保留。",
+  "outputLimitReached": "回复达到输出上限，可能尚未完成。"
+});
+Object.assign(UI_TEXT["zh-TW"], {
+  "thinkingRequired": "此模型一律啟用推理。",
+  "temperatureManaged": "溫度由模型或目前的推理模式管理。",
+  "outdatedModel": "此模型識別碼已舊，請確認服務商可用型號；現有設定已保留。",
+  "outputLimitReached": "回覆已達輸出上限，內容可能尚未完成。"
+});
+Object.assign(UI_TEXT["en-US"], {
+  "thinkingRequired": "This model always uses reasoning.",
+  "temperatureManaged": "Temperature is managed by the model or reasoning mode.",
+  "outdatedModel": "This model ID is outdated. Check available provider models; your configuration is preserved.",
+  "outputLimitReached": "The reply reached its output limit and may be incomplete."
+});
+Object.assign(UI_TEXT["ja-JP"], {
+  "thinkingRequired": "このモデルは常に推論を使用します。",
+  "temperatureManaged": "温度はモデルまたは推論モードによって管理されます。",
+  "outdatedModel": "モデルIDが古いため、利用可能なモデルを確認してください。現在の設定は保持されています。",
+  "outputLimitReached": "出力上限に達しました。回答が完了していない可能性があります。"
+});
+Object.assign(UI_TEXT["ko-KR"], {
+  "thinkingRequired": "이 모델은 항상 추론을 사용합니다.",
+  "temperatureManaged": "온도는 모델 또는 추론 모드에서 관리합니다.",
+  "outdatedModel": "오래된 모델 ID입니다. 제공업체의 사용 가능한 모델을 확인하세요. 기존 설정은 유지됩니다.",
+  "outputLimitReached": "응답이 출력 한도에 도달하여 완료되지 않았을 수 있습니다."
+});
+Object.assign(UI_TEXT["fr-FR"], {
+  "thinkingRequired": "Ce modèle utilise toujours le raisonnement.",
+  "temperatureManaged": "La température est gérée par le modèle ou le mode de raisonnement.",
+  "outdatedModel": "Cet identifiant est ancien. Vérifiez les modèles disponibles ; votre configuration est conservée.",
+  "outputLimitReached": "La réponse a atteint sa limite de sortie et peut être incomplète."
+});
+Object.assign(UI_TEXT["es-ES"], {
+  "thinkingRequired": "Este modelo siempre usa razonamiento.",
+  "temperatureManaged": "El modelo o el modo de razonamiento controla la temperatura.",
+  "outdatedModel": "Este identificador es antiguo. Comprueba los modelos disponibles; se conserva tu configuración.",
+  "outputLimitReached": "La respuesta alcanzó el límite de salida y puede estar incompleta."
+});
+Object.assign(UI_TEXT["de-DE"], {
+  "thinkingRequired": "Dieses Modell verwendet immer Schlussfolgerungen.",
+  "temperatureManaged": "Die Temperatur wird vom Modell oder Denkmodus verwaltet.",
+  "outdatedModel": "Diese Modellkennung ist veraltet. Verfügbare Modelle prüfen; Ihre Konfiguration bleibt erhalten.",
+  "outputLimitReached": "Die Antwort hat das Ausgabelimit erreicht und ist möglicherweise unvollständig."
+});
+
 const state = {
   settings: { ...DEFAULT_SETTINGS },
   conversations: [],
@@ -2248,6 +2298,7 @@ async function loadState() {
   state.activeConversationId = stored.activeConversationId || "";
   workspaceStorage.accept(Object.fromEntries(SHARED_WORKSPACE_KEYS.map((key) => [key, state[key]])));
   migrateOllamaSettings();
+  preserveLegacyModelConfig(stored.settings);
   try {
     await saveSettings();
   } catch {
@@ -2482,7 +2533,7 @@ function getActiveMessages() {
 
 function getActiveConfig() {
   const config = getModelConfigForPreset(state.settings.preset || "custom");
-  return {
+  return ModelParameters.normalize({
     provider: config.provider || "custom",
     endpoint: config.baseUrl || config.endpoint || state.settings.customEndpoint,
     baseUrl: config.baseUrl || config.endpoint || state.settings.customEndpoint,
@@ -2490,9 +2541,9 @@ function getActiveConfig() {
     modelName: config.modelName || config.model || state.settings.customModel,
     apiKey: config.apiKey || "",
     apiFormat: config.apiFormat === "ollama" ? "ollama" : "openai",
-    temperature: clamp(Number(config.temperature), 0, 2, DEFAULT_SETTINGS.temperature),
-    maxTokens: Math.max(1, Math.floor(Number(config.maxTokens) || DEFAULT_SETTINGS.maxTokens)),
-    historyLimit: Number(state.settings.historyLimit) || DEFAULT_SETTINGS.historyLimit,
+    temperature: config.temperature,
+    maxTokens: config.maxTokens,
+    historyLimit: state.settings.historyLimit,
     systemPrompt: config.systemPrompt || "",
     defaultPresetId: config.defaultPresetId || "",
     memoryEnabled: config.memoryEnabled !== false,
@@ -2500,6 +2551,22 @@ function getActiveConfig() {
     language: normalizeLanguage(state.settings.language),
     answerLanguage: normalizeLanguage(state.settings.answerLanguage),
     translationLanguage: normalizeLanguage(state.settings.translationLanguage)
+  });
+}
+
+function preserveLegacyModelConfig(storedSettings) {
+  if (!storedSettings?.customEndpoint || !storedSettings.customModel) return;
+  const key = state.settings.preset || "custom";
+  const configs = ensureModelConfigs();
+  if (configs[key]) return;
+  configs[key] = {
+    ...defaultModelConfigForPreset(key, false),
+    endpoint: state.settings.customEndpoint, baseUrl: state.settings.customEndpoint,
+    model: state.settings.customModel, modelName: state.settings.customModel,
+    apiKey: state.settings.customApiKey || "", apiFormat: state.settings.customFormat,
+    temperature: ModelParameters.number(state.settings.temperature, 0.7, 0, 2),
+    maxTokens: state.settings.maxTokens, systemPrompt: state.settings.systemPrompt || "",
+    defaultPresetId: state.settings.defaultPresetId || "", memoryEnabled: state.settings.memoryEnabled !== false
   };
 }
 
@@ -2526,6 +2593,7 @@ function defaultModelConfigForPreset(presetKey, useStateFallback = true) {
   if (preset) {
     return {
       ...base,
+      maxTokens: preset.maxTokens || base.maxTokens,
       provider: preset.provider,
       baseUrl: preset.endpoint,
       endpoint: preset.endpoint,
@@ -2544,7 +2612,7 @@ function defaultModelConfigForPreset(presetKey, useStateFallback = true) {
     model: useStateFallback ? state.settings.customModel || DEFAULT_SETTINGS.customModel : DEFAULT_SETTINGS.customModel,
     apiKey: useStateFallback ? state.settings.customApiKey || "" : "",
     apiFormat: useStateFallback ? state.settings.customFormat || DEFAULT_SETTINGS.customFormat : DEFAULT_SETTINGS.customFormat,
-    temperature: useStateFallback ? Number(state.settings.temperature) || DEFAULT_SETTINGS.temperature : DEFAULT_SETTINGS.temperature,
+    temperature: useStateFallback ? ModelParameters.number(state.settings.temperature, DEFAULT_SETTINGS.temperature, 0, 2) : DEFAULT_SETTINGS.temperature,
     maxTokens: useStateFallback ? Number(state.settings.maxTokens) || DEFAULT_SETTINGS.maxTokens : DEFAULT_SETTINGS.maxTokens,
     systemPrompt: useStateFallback ? state.settings.systemPrompt || "" : "",
     defaultPresetId: useStateFallback ? state.settings.defaultPresetId || "" : "",
@@ -2569,6 +2637,11 @@ function getModelConfigForPreset(presetKey) {
 function saveCurrentModelConfig(presetKey = state.settings.preset || "custom") {
   const configs = ensureModelConfigs();
   const apiFormat = els.customFormatInput.value === "ollama" ? "ollama" : "openai";
+  const parameters = ModelParameters.normalize({
+    endpoint: els.endpointInput.value.trim(), model: els.modelInput.value.trim(), apiFormat,
+    temperature: els.temperatureInput.value, maxTokens: els.maxTokensInput.value,
+    thinkingEnabled: state.settings.thinkingEnabled
+  });
   const baseUrl = apiFormat === "ollama"
     ? normalizeOllamaEndpoint(els.endpointInput.value.trim() || DEFAULT_SETTINGS.ollamaEndpoint)
     : normalizeOpenAiEndpoint(els.endpointInput.value.trim() || DEFAULT_SETTINGS.customEndpoint);
@@ -2581,8 +2654,8 @@ function saveCurrentModelConfig(presetKey = state.settings.preset || "custom") {
     model: modelName,
     apiKey: els.apiKeyInput.value.trim(),
     apiFormat,
-    temperature: clamp(Number(els.temperatureInput.value), 0, 2, DEFAULT_SETTINGS.temperature),
-    maxTokens: Math.max(1, Math.floor(Number(els.maxTokensInput.value) || DEFAULT_SETTINGS.maxTokens)),
+    temperature: parameters.temperature,
+    maxTokens: parameters.maxTokens,
     systemPrompt: els.systemPromptInput.value.trim(),
     defaultPresetId: els.defaultPresetInput.value || "",
     memoryEnabled: Boolean(els.memoryEnabledInput.checked)
@@ -2628,6 +2701,24 @@ function syncSettingsToForm() {
   els.ollamaModelField.classList.toggle("hidden", config.apiFormat !== "ollama");
   els.testOllama?.classList.toggle("hidden", true);
   renderToolbarModelOptions(config);
+  syncModelParameterControls(config);
+}
+
+function syncModelParameterControls(config = getActiveConfig()) {
+  const profile = ModelParameters.profile(config);
+  const managed = ModelParameters.temperatureManaged(config);
+  els.temperatureInput.disabled = managed;
+  if (profile.fixedTemperature !== undefined) els.temperatureInput.value = config.temperature;
+  els.temperatureInput.max = String(profile.temperatureMax);
+  els.temperatureInput.title = managed ? t("temperatureManaged") : "";
+  els.maxTokensInput.max = String(profile.maxOutput);
+  const notices = [];
+  if (profile.retired) notices.push(t("outdatedModel"));
+  if (ModelParameters.requiresThinking(config)) notices.push(t("thinkingRequired"));
+  if (managed) notices.push(t("temperatureManaged"));
+  const notice = document.querySelector("#modelParameterNotice");
+  notice.textContent = notices.join(" ");
+  notice.classList.toggle("hidden", !notices.length);
 }
 
 function presetLabel(preset) {
@@ -3082,10 +3173,13 @@ function composePresetPrompt(content, preset) {
 
 function syncThinkingToggle() {
   if (!els.thinkingToggle) return;
-  const enabled = Boolean(state.settings.thinkingEnabled);
+  const config = getActiveConfig();
+  const required = ModelParameters.requiresThinking(config);
+  const enabled = config.thinkingEnabled;
+  els.thinkingToggle.disabled = required;
   els.thinkingToggle.classList.toggle("active", enabled);
   els.thinkingToggle.setAttribute("aria-pressed", String(enabled));
-  setIconButtonContent(els.thinkingToggle, t("thinkingMode"), "brain");
+  setIconButtonContent(els.thinkingToggle, required ? t("thinkingRequired") : t("thinkingMode"), "brain");
 }
 
 function enhanceSelects() {
@@ -3897,6 +3991,7 @@ function createMessageMeta(message) {
   const meta = document.createElement("div");
   meta.className = "message-meta";
   const parts = [];
+  if (message.stats.finishReason === "length") parts.push(t("outputLimitReached"));
   if (Number.isFinite(message.stats.elapsedMs)) {
     parts.push(`${t("elapsed")} ${formatDuration(message.stats.elapsedMs)}`);
   }
@@ -4400,9 +4495,13 @@ function persistCurrentProviderFields() {
   els.apiKeyInput.value = state.settings.customApiKey;
   els.customFormatInput.value = state.settings.customFormat;
   saveCurrentModelConfig();
-  state.settings.temperature = clamp(Number(els.temperatureInput.value), 0, 2, DEFAULT_SETTINGS.temperature);
-  state.settings.maxTokens = Math.max(1, Math.floor(Number(els.maxTokensInput.value) || DEFAULT_SETTINGS.maxTokens));
-  state.settings.historyLimit = Math.max(1, Math.floor(Number(els.historyLimitInput.value) || DEFAULT_SETTINGS.historyLimit));
+  const parameters = ModelParameters.normalize({ endpoint: state.settings.customEndpoint,
+    model: state.settings.customModel, apiFormat: state.settings.customFormat,
+    temperature: els.temperatureInput.value, maxTokens: els.maxTokensInput.value,
+    thinkingEnabled: state.settings.thinkingEnabled });
+  state.settings.temperature = parameters.temperature;
+  state.settings.maxTokens = parameters.maxTokens;
+  state.settings.historyLimit = Math.floor(ModelParameters.number(els.historyLimitInput.value, DEFAULT_SETTINGS.historyLimit, 1, 30));
   state.settings.systemPrompt = els.systemPromptInput.value.trim();
   state.settings.defaultPresetId = els.defaultPresetInput.value || "";
   state.settings.memoryEnabled = Boolean(els.memoryEnabledInput.checked);
@@ -4605,6 +4704,7 @@ async function generateAssistantResponse(conversation, config, requestMessages) 
 
     assistantMessage.pending = false;
     applyResponseMeta(assistantMessage, meta);
+    if (meta?.finishReason === "length") pushSystemMessage(t("outputLimitReached"));
     if (!assistantMessage.content) {
       assistantMessage.content = t("emptyModelReply");
     }
@@ -4700,6 +4800,7 @@ function applyResponseMeta(message, meta) {
   message.stats.evalDurationMs = meta.evalDurationMs ?? message.stats.evalDurationMs;
   message.stats.localTotalMs = meta.totalDurationMs ?? null;
   message.stats.loadDurationMs = meta.loadDurationMs ?? null;
+  message.stats.finishReason = meta.finishReason || "";
 }
 
 function estimateTokens(text) {
@@ -4747,11 +4848,10 @@ function getContextMessages(config, latestUserContent = null) {
 }
 
 function serializeContextMessages(messages, limit) {
-  return messages
-    .filter((message) => message.role === "user" || message.role === "assistant")
-    .slice(-limit)
-    .map(({ role, content, promptPreset }) => ({
-      role, content: role === "user" ? composePresetPrompt(content, promptPreset) : content
+  return ModelParameters.selectTurns(messages, limit)
+    .map(({ role, content, promptPreset, reasoning }) => ({
+      role, content: role === "user" ? composePresetPrompt(content, promptPreset) : content,
+      ...(role === "assistant" && reasoning ? { reasoning_content: reasoning } : {})
     }));
 }
 
@@ -5137,7 +5237,15 @@ for (const control of [
   els.defaultPresetInput,
   els.memoryEnabledInput
 ]) {
-  control?.addEventListener("input", () => setSettingsSectionDirty("model", true));
+  control?.addEventListener("input", () => {
+    setSettingsSectionDirty("model", true);
+    if ([els.endpointInput, els.modelInput, els.customFormatInput].includes(control)) {
+      syncModelParameterControls(ModelParameters.normalize({
+        endpoint: els.endpointInput.value.trim(), model: els.modelInput.value.trim(),
+        apiFormat: els.customFormatInput.value, thinkingEnabled: state.settings.thinkingEnabled
+      }));
+    }
+  });
   control?.addEventListener("change", () => {
     setSettingsSectionDirty("model", true);
     if (control === els.customFormatInput) {
@@ -5521,6 +5629,7 @@ els.importFile?.addEventListener("change", async () => {
     state.promptTemplates = Array.isArray(imported.promptTemplates) ? imported.promptTemplates : [];
     state.activeConversationId = imported.activeConversationId || state.conversations[0]?.id || "";
     migrateOllamaSettings();
+    preserveLegacyModelConfig(imported.settings);
     state.composerMode = getConversationMode(getActiveConversation());
     await replaceSharedWorkspace();
     render();
@@ -5723,6 +5832,7 @@ els.promptInput.addEventListener("compositionend", () => {
 });
 
 els.thinkingToggle.addEventListener("click", async () => {
+  if (ModelParameters.requiresThinking(getActiveConfig())) return;
   state.settings.thinkingEnabled = !state.settings.thinkingEnabled;
   await saveSettings();
   render();

@@ -67,7 +67,7 @@ function createManifest(browserTarget) {
     delete manifest.side_panel;
     manifest.permissions = manifest.permissions.filter((permission) => permission !== "sidePanel");
     manifest.background = {
-      scripts: [manifest.background.service_worker]
+      scripts: ["src/model-parameters.js", manifest.background.service_worker]
     };
     manifest.browser_specific_settings = {
       ...(manifest.browser_specific_settings || {}),

@@ -15,12 +15,12 @@ Build the extension and package it from the repository root:
 
 ```bash
 npm run build:chrome
-(cd dist/lemon-cha && zip -r -X ../lemon-cha-extension-0.2.7.zip .)
+(cd dist/lemon-cha && zip -r -X ../lemon-cha-extension-0.2.8.zip .)
 ```
 
 Expected upload file:
 
-`dist/lemon-cha-extension-0.2.7.zip`
+`dist/lemon-cha-extension-0.2.8.zip`
 
 ## Before submitting
 
@@ -28,3 +28,7 @@ Expected upload file:
 2. Complete the privacy practices fields in the Chrome Web Store Developer Dashboard.
 3. Provide a public privacy policy URL.
 4. Add the required screenshots and small promotional image described in `assets/asset-requirements.md`.
+
+## Current screenshots
+
+Use the five 1280×800 JPEG files in [assets/screenshots](assets/screenshots/README.md). These replace the old `Untitled-1.png` / `Untitled-2.png` screenshots. Keep the existing v2 store icon and promotional tiles.

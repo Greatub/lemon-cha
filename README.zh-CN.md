@@ -11,6 +11,20 @@
 - 请求由浏览器扩展后台上下文发出，并对本地 Ollama 请求提供直连兜底处理。
 - 支持流式输出、停止生成、Markdown 展示、代码块复制、多会话保存、文件夹管理、会话重命名、删除单条对话、Markdown 导出，以及 JSON 导入/导出。
 
+## 项目截图
+
+0.2.8 实际界面，使用虚构演示内容。Side Panel 以 400px 原始宽度与虚构阅读页组合展示，不代表自动抓取网页内容。
+
+![Chat workspace](chrome-store/assets/screenshots/chat-main-1280x800.jpg)
+
+![Inline prompt preset and instructions](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
+
+![Translation chat](chrome-store/assets/screenshots/translation-1280x800.jpg)
+
+![Model settings — API key empty](chrome-store/assets/screenshots/settings-models-1280x800.jpg)
+
+![Side Panel beside a demo reading page](chrome-store/assets/screenshots/side-panel-1280x800.jpg)
+
 ## 在 Chrome 本地安装
 
 1. 打开 Chrome，进入 `chrome://extensions/`。
@@ -61,6 +75,14 @@ Firefox 使用同一套运行时代码，但构建时会生成 Firefox 专用 ma
 内置预设包括 DeepSeek、OpenAI、通义千问 DashScope、Kimi、SiliconFlow、OpenRouter、Groq 和 Ollama 本地模型。输入框中的模型列表显示各服务实际配置的模型名；填写 API Key 或修改模型名会更新原服务条目。独立配置的自定义接口单独显示，设置中始终保留“自定义”入口。
 
 在 Chrome 中保存内置名单之外的接口时，请在浏览器提示中允许访问该站点。撤销授权后，可以再次保存接口地址来恢复访问。
+
+## 模型参数兼容
+
+新配置默认使用 DeepSeek `deepseek-flash`、OpenAI `gpt-6.1-terra`、Kimi `kimi-k3.1-pro`。已有模型、接口和 API Key 保留，陈旧模型标识在设置中提示，不静默替换。
+
+已识别的官方接口按型号适配输出参数、温度限制与原生推理开关。必须推理的 Kimi 模型会显示已启用且不可切换的思考控件；温度由模型或推理模式管理时，输入项禁用并显示说明。未知自定义网关保留通用 OpenAI 兼容请求格式。
+
+上下文限制按用户轮次计算，并保留对应助手回复。已知上下文窗口使用保守的 UTF-8 字节估算，预留输出预算并按完整轮次移除较早消息；这不是精确 tokenizer。达到输出上限时会在消息信息中提示。Ollama 尽可能显式开启/关闭思考，不支持 `think` 参数时只降级重试一次。
 
 ## 对话管理
 

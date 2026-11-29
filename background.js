@@ -1,3 +1,5 @@
+if (typeof importScripts === "function") importScripts("src/model-parameters.js");
+
 const extensionApi = globalThis.browser || globalThis.chrome;
 
 let workspaceOpenQueue = Promise.resolve();
@@ -238,6 +240,22 @@ Object.assign(BG_TEXT, {
   }
 });
 
+Object.assign(BG_TEXT["zh-CN"], { contextLimitExceeded: "当前输入及系统提示词超过模型上下文预算，请缩短内容或调低输出上限。" });
+
+Object.assign(BG_TEXT["zh-TW"], { contextLimitExceeded: "目前輸入與系統提示詞超過模型上下文預算，請縮短內容或降低輸出上限。" });
+
+Object.assign(BG_TEXT["en-US"], { contextLimitExceeded: "The input and system instructions exceed the model context budget. Shorten them or lower the output limit." });
+
+Object.assign(BG_TEXT["ja-JP"], { contextLimitExceeded: "入力とシステム指示がコンテキスト上限を超えています。内容を短くするか出力上限を下げてください。" });
+
+Object.assign(BG_TEXT["ko-KR"], { contextLimitExceeded: "입력과 시스템 지침이 컨텍스트 한도를 초과합니다. 내용을 줄이거나 출력 한도를 낮추세요." });
+
+Object.assign(BG_TEXT["fr-FR"], { contextLimitExceeded: "L’entrée et les consignes dépassent le contexte disponible. Raccourcissez-les ou réduisez la limite de sortie." });
+
+Object.assign(BG_TEXT["es-ES"], { contextLimitExceeded: "La entrada y las instrucciones superan el contexto disponible. Acórtalas o reduce el límite de salida." });
+
+Object.assign(BG_TEXT["de-DE"], { contextLimitExceeded: "Eingabe und Systemanweisungen überschreiten das Kontextbudget. Kürzen Sie sie oder senken Sie das Ausgabelimit." });
+
 const OLLAMA_CORS_RULE_ID = 11434;
 let activeOllamaCorsOrigin = "";
 
@@ -375,13 +393,7 @@ async function checkModelHealth(payload) {
   const response = await fetch(config.endpoint, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model: config.model,
-      messages: [{ role: "user", content: "ping" }],
-      temperature: 0,
-      max_tokens: 1,
-      stream: false
-    })
+    body: JSON.stringify(createChatBody({ ...config, temperature: 0, maxTokens: 128, thinkingEnabled: false }, [{ role: "user", content: "Reply OK." }]))
   });
 
   await readJsonResponse(response, "custom", config);
@@ -399,9 +411,10 @@ async function generateChatTitle(payload) {
     }
   ];
 
+  const titleConfig = { ...config, thinkingEnabled: false, temperature: 0.2, maxTokens: ModelParameters.requiresThinking(config) ? 1024 : 256 };
   const title = config.apiFormat === "ollama" || config.provider === "ollama"
-    ? await callOllama({ ...config, thinkingEnabled: false }, titlePrompt)
-    : await callCustomApi({ ...config, thinkingEnabled: false, temperature: 0.2 }, titlePrompt);
+    ? await callOllama(titleConfig, titlePrompt)
+    : await callCustomApi(titleConfig, titlePrompt);
 
   return String(title || "").replace(/^["“”']|["“”']$/g, "").trim().slice(0, 40);
 }
@@ -463,20 +476,20 @@ async function handleChatStream(payload, port, signal) {
 }
 
 function normalizeConfig(config) {
-  return {
+  return ModelParameters.normalize({
     provider: config.provider === "ollama" ? "ollama" : "custom",
     endpoint: String(config.endpoint || "").trim(),
     model: String(config.model || "").trim(),
     apiKey: String(config.apiKey || "").trim(),
     apiFormat: config.apiFormat === "ollama" ? "ollama" : "openai",
-    temperature: clamp(Number(config.temperature), 0, 2, 0.7),
-    maxTokens: Math.max(1, Math.floor(Number(config.maxTokens) || 2048)),
+    temperature: config.temperature,
+    maxTokens: config.maxTokens,
     systemPrompt: String(config.systemPrompt || "").trim(),
     thinkingEnabled: Boolean(config.thinkingEnabled),
     language: Object.hasOwn(BG_TEXT, config.language) ? config.language : "en-US",
     answerLanguage: String(config.answerLanguage || "").trim(),
     translationLanguage: String(config.translationLanguage || "").trim()
-  };
+  });
 }
 
 function clamp(value, min, max, fallback) {
@@ -522,6 +535,22 @@ function isHeaderByteString(value) {
   return true;
 }
 
+function createChatBody(config, messages, stream = false) {
+  let prepared;
+  try {
+    prepared = ModelParameters.fitContext(ModelParameters.wireMessages(prepareMessages(config, messages), config), config);
+  } catch (error) {
+    if (error.message === "contextLimitExceeded") throw new Error(bt(config, "contextLimitExceeded"));
+    throw error;
+  }
+  return {
+    model: config.model,
+    messages: prepared,
+    ...ModelParameters.requestParameters(config),
+    ...(stream ? { stream: true, stream_options: { include_usage: true } } : {})
+  };
+}
+
 async function callCustomApi(config, messages) {
   if (config.apiFormat === "ollama") {
     return callOllama(config, messages);
@@ -533,12 +562,7 @@ async function callCustomApi(config, messages) {
   const response = await fetch(config.endpoint, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model: config.model,
-      messages: prepareMessages(config, messages),
-      temperature: config.temperature,
-      max_tokens: config.maxTokens
-    })
+    body: JSON.stringify(createChatBody(config, messages))
   });
 
   const data = await readJsonResponse(response, "custom", config);
@@ -552,14 +576,7 @@ async function callCustomApi(config, messages) {
 async function streamCustomApi(config, messages, port, signal, meta) {
   await requireEndpointPermission(config.endpoint, config);
   const headers = createJsonHeaders(config);
-  const body = {
-    model: config.model,
-    messages: prepareMessages(config, messages),
-    temperature: config.temperature,
-    max_tokens: config.maxTokens,
-    stream: true,
-    stream_options: { include_usage: true }
-  };
+  const body = createChatBody(config, messages, true);
   const send = () => fetch(config.endpoint, {
     method: "POST",
     headers,
@@ -589,6 +606,7 @@ async function streamCustomApi(config, messages, port, signal, meta) {
     const choice = parsed?.choices?.[0];
     const delta = choice?.delta?.content || choice?.message?.content || choice?.text;
     const reasoning = choice?.delta?.reasoning_content;
+    if (choice?.finish_reason) meta.finishReason = choice.finish_reason;
 
     if (Number.isFinite(parsed?.usage?.prompt_tokens)) {
       meta.promptTokens = parsed.usage.prompt_tokens;
@@ -626,6 +644,7 @@ async function streamOllama(config, messages, port, signal, meta) {
     meta.completionTokens += estimateTokens(delta) + estimateTokens(reasoning);
     postStreamDelta(port, delta, reasoning);
     if (data.done) {
+      meta.finishReason = data.done_reason || "stop";
       meta.promptTokens = data.prompt_eval_count ?? meta.promptTokens;
       meta.completionTokens = data.eval_count ?? meta.completionTokens;
       meta.totalDurationMs = nanosToMs(data.total_duration);
@@ -657,7 +676,7 @@ async function sendOllamaChat(config, messages, stream, signal) {
   }, config);
 
   const response = await send();
-  if (body.think && await rejectsRequestOption(response, /\bthink(?:ing)?\b/i)) {
+  if (Object.hasOwn(body, "think") && await rejectsRequestOption(response, /\bthink(?:ing)?\b/i)) {
     delete body.think;
     return send();
   }
@@ -785,9 +804,7 @@ function createOllamaChatBody(config, messages, stream) {
     }
   };
 
-  if (config.thinkingEnabled) {
-    body.think = true;
-  }
+  body.think = Boolean(config.thinkingEnabled);
 
   return body;
 }
@@ -822,7 +839,7 @@ function prepareMessages(config, messages) {
     });
   }
 
-  if (!config.thinkingEnabled || config.apiFormat === "ollama" || config.provider === "ollama") {
+  if (!config.thinkingEnabled || ModelParameters.profile(config).thinking !== "prompt") {
     return prepared;
   }
 

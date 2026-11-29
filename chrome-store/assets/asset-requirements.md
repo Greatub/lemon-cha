@@ -30,8 +30,10 @@ Recommended screenshot topics:
 
 ## Suggested asset filenames
 
-- `screenshots/chat-main-1280x800.png`
-- `screenshots/settings-models-1280x800.png`
-- `screenshots/prompt-presets-1280x800.png`
+- `screenshots/chat-main-1280x800.jpg`
+- `screenshots/settings-models-1280x800.jpg`
+- `screenshots/prompt-presets-1280x800.jpg`
 - `promo-small-440x280.png`
 - `promo-marquee-1400x560.png`
+
+Current release screenshots: see [screenshots/README.md](screenshots/README.md).

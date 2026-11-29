@@ -21,11 +21,12 @@ function loadModels(settings = {}) {
   });
   const functions = [
     section("const MODEL_PRESETS =", "const extensionApi ="),
-    section("function ensureModelConfigs(", "function saveCurrentModelConfig("),
+    section("function preserveLegacyModelConfig(", "function saveCurrentModelConfig("),
     section("function renderToolbarModelOptions(", "function persistCurrentProviderFields("),
     section("function applyPreset(", "function applyDefaultPromptSelection(")
   ].join("\n");
-  const api = runInNewContext(`${functions}\n({ getModelConfigForPreset, renderToolbarModelOptions, toolbarModelValueFor, applyPreset })`, {
+  const api = runInNewContext(`${functions}\n({ preserveLegacyModelConfig, getModelConfigForPreset, renderToolbarModelOptions, toolbarModelValueFor, applyPreset })`, {
+    ModelParameters: require("../src/model-parameters.js"),
     state,
     DEFAULT_SETTINGS: { customModel: "deepseek-chat", customEndpoint: "https://api.deepseek.com/chat/completions", customFormat: "openai", ollamaModel: "llama3.1" },
     document: { createElement: element },
@@ -87,4 +88,14 @@ test("older saved model fields override the built-in default in inactive service
   app.applyPreset("custom");
   assert.equal(app.state.applied.modelName, "saved-custom-model");
   assert.equal(app.state.applied.baseUrl, "https://example.test/chat");
+});
+
+test("legacy model migration preserves the selected model, endpoint, API key and temperature zero", () => {
+  const app = loadModels({ temperature: 0, maxTokens: 2048 });
+  app.preserveLegacyModelConfig(app.state.settings);
+  const config = app.getModelConfigForPreset("deepseek");
+  assert.equal(config.model, "deepseek-chat");
+  assert.equal(config.apiKey, "fixture-service-key");
+  assert.equal(config.temperature, 0);
+  assert.equal(config.endpoint, app.state.settings.customEndpoint);
 });
