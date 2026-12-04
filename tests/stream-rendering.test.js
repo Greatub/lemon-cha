@@ -6,10 +6,34 @@ const { runInNewContext } = require("node:vm");
 
 const popup = readFileSync(path.join(__dirname, "..", "popup.js"), "utf8");
 
-test("a started code fence is previewed while streaming and closed fences still render normally", () => {
-  const start = popup.indexOf("function splitMarkdownCodeBlocks(");
-  const end = popup.indexOf("function createCodeBlock(");
-  const split = runInNewContext(`${popup.slice(start, end)}\nsplitMarkdownCodeBlocks`);
+test("the JSON download drops both API key fields without changing stored settings", async () => {
+  const settings = {
+    customApiKey: "fixture-legacy-key",
+    modelConfigs: { custom: { apiKey: "fixture-model-key", model: "example" } }
+  };
+  let download;
+  let exportChats;
+  const start = popup.indexOf('els.exportChats?.addEventListener("click"');
+  const end = popup.indexOf('els.importFile?.addEventListener("change"', start);
+  runInNewContext(popup.slice(start, end), {
+    state: { settings, conversations: [{ id: "test" }] },
+    els: { exportChats: { addEventListener: (_event, callback) => { exportChats = callback; } } },
+    document: { createElement: () => ({ click() {} }) },
+    Blob,
+    URL: { createObjectURL: (blob) => { download = blob; return "blob:backup"; }, revokeObjectURL() {} }
+  });
+  exportChats();
+  assert.deepEqual(JSON.parse(await download.text()), {
+    exportedAt: JSON.parse(await download.text()).exportedAt,
+    settings: { modelConfigs: { custom: { model: "example" } } },
+    conversations: [{ id: "test" }]
+  });
+  assert.equal(settings.customApiKey, "fixture-legacy-key");
+  assert.equal(settings.modelConfigs.custom.apiKey, "fixture-model-key");
+});
+
+test("a started code fence is previewed while streaming and closed fences still render normally", async () => {
+  const { splitMarkdownCodeBlocks: split } = await import("../src/markdown.mjs");
   const opening = "Intro\n```js\nconst x = 1;";
   assert.deepEqual(structuredClone(split(opening, true)), [
     { type: "text", text: "Intro" },
@@ -17,6 +41,16 @@ test("a started code fence is previewed while streaming and closed fences still 
   ]);
   assert.deepEqual(structuredClone(split(opening)), [{ type: "text", text: opening }]);
   assert.equal(split(opening + "\n```").at(-1).code.trim(), "const x = 1;");
+});
+
+test("streaming only commits complete paragraphs and closed fences", async () => {
+  const { stableMarkdownLength } = await import("../src/markdown.mjs");
+  const paragraph = "Complete paragraph\n\n";
+  const code = "```js\nconst one = 1;\n\nconst two = 2;\n";
+  assert.equal(stableMarkdownLength(paragraph + code), paragraph.length);
+  const closed = paragraph + code + "```";
+  assert.equal(stableMarkdownLength(closed + "\nNext paragraph"), closed.length);
+  assert.equal(stableMarkdownLength("First line\r\n\r\nSecond line"), "First line\r\n\r\n".length);
 });
 
 test("streaming updates only the active assistant message and inserts reasoning as text", () => {
@@ -47,10 +81,11 @@ test("streaming updates only the active assistant message and inserts reasoning 
     els: { messages },
     document: {
       createElement(tagName) {
-        return { tagName, append(...children) { this.children = children; } };
+        return { tagName, addEventListener() {}, append(...children) { this.children = children; } };
       }
     },
     t: () => "Think",
+    reasoningPreferences: new WeakMap(),
     getActiveConversation: () => activeConversation,
     isMessagesNearBottom: () => true,
     updateScrollToBottomButton() {},

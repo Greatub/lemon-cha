@@ -4,7 +4,7 @@
 
 项目文档和发布说明以英文为主，本页提供简体中文辅助说明。功能变化时请以英文 README 为准，并同步更新本页。
 
-一个轻量的 Chrome / Firefox 浏览器插件，用独立标签页聊天界面连接两类模型服务：
+lemon cha 是轻量的 Chrome / Firefox 浏览器扩展。当前源码版本为 **0.2.10**，可在独立聊天工作台中连接两类模型服务：
 
 - 自定义 LLM API：默认使用 OpenAI Chat Completions 兼容格式。
 - Ollama 本地模型：默认直连 `http://127.0.0.1:11434/api/chat`。
@@ -13,11 +13,11 @@
 
 ## 项目截图
 
-0.2.8 实际界面，使用虚构演示内容。Side Panel 以 400px 原始宽度与虚构阅读页组合展示，不代表自动抓取网页内容。
+截图为 0.2.10 界面，使用虚构演示内容。Side Panel 以 400px 原始宽度与虚构阅读页组合展示。
 
 ![Chat workspace](chrome-store/assets/screenshots/chat-main-1280x800.jpg)
 
-![Inline prompt preset and instructions](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
+![提示词预设下拉框和输入草稿](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
 
 ![Translation chat](chrome-store/assets/screenshots/translation-1280x800.jpg)
 
@@ -48,11 +48,13 @@
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
-- `npm run lint`：检查扩展必要文件、Chrome 和 Firefox Manifest V3 配置、HTML 静态资源引用和 JavaScript 语法。
+- `npm run lint` 检查必要文件、Chrome 和 Firefox Manifest V3 配置、HTML 静态资源引用、JavaScript 语法及 CSS 交互规则，涵盖 `@media` 与 `@supports` 内的规则。
 - `npm run typecheck`：当前项目是原生 JavaScript，没有 TypeScript 类型检查；此命令会执行 JavaScript 语法检查，作为轻量替代。
+- `npm test` 运行 Node.js 回归测试。
 - `npm run build`：复制扩展运行所需文件到 Chrome 产物 `dist/lemon-cha` 和 Firefox 产物 `dist/lemon-cha-firefox`。
 - `npm run build:chrome`：只构建 Chrome 版本。
 - `npm run build:firefox`：只构建 Firefox 版本。
@@ -74,7 +76,7 @@ Firefox 使用同一套运行时代码，但构建时会生成 Firefox 专用 ma
 
 内置预设包括 DeepSeek、OpenAI、通义千问 DashScope、Kimi、SiliconFlow、OpenRouter、Groq 和 Ollama 本地模型。输入框中的模型列表显示各服务实际配置的模型名；填写 API Key 或修改模型名会更新原服务条目。独立配置的自定义接口单独显示，设置中始终保留“自定义”入口。
 
-在 Chrome 中保存内置名单之外的接口时，请在浏览器提示中允许访问该站点。撤销授权后，可以再次保存接口地址来恢复访问。
+在 Chrome 中检查或保存内置名单之外的接口时，请按浏览器提示允许访问接口域名。撤销授权后，可再次检查连接或保存接口来恢复访问。
 
 ## 模型参数兼容
 
@@ -89,10 +91,15 @@ Firefox 使用同一套运行时代码，但构建时会生成 Firefox 专用 ma
 - 创建新对话。
 - 从侧栏切换历史会话。
 - 使用文件夹组织聊天记录。
-- 重命名或删除会话。
-- 将当前对话导出为 Markdown。
-- 使用 JSON 导入/导出设置、历史和自定义 Prompt 预设。
+- 在「设置」上方的搜索框查找标题和消息。侧栏折叠时，点击放大镜可展开侧栏并聚焦搜索框。
+- 在侧栏行内重命名会话和文件夹，按 `Enter` 保存、`Esc` 取消。
+- 从会话菜单将对话导出为 Markdown。
+- 在「设置 → 数据与重置 → JSON 备份」导出对话、文件夹、设置和自定义提示词预设，也可以从 JSON 恢复。导入覆盖工作台前会要求确认。备份会自动移除 API Key，恢复后可按需重新填写。
 - 在数据设置中清空历史或恢复出厂设置。
+
+### 键盘快捷键
+
+工作台获得焦点时，按 `Cmd/Ctrl+K` 搜索对话，按 `Cmd/Ctrl+Shift+O` 新建对话，在空白聊天输入框内按 `/` 打开提示词预设。下拉框支持 `↑`、`↓`、`Home` 和 `End` 导航，按 `Enter` 选择。`Esc` 关闭当前下拉框或设置页。
 
 ## 消息操作
 
@@ -105,6 +112,8 @@ Firefox 使用同一套运行时代码，但构建时会生成 Firefox 专用 ma
 
 ## 连接检查
 
+在「设置 → 模型设置」可以用表单当前值在保存前检查连接。选择 Ollama 后，可用「刷新本地模型」更新模型列表。
+
 - Ollama 使用 `/api/tags` 检查连接并获取模型列表。
 - OpenAI-compatible API 会执行轻量测试请求，验证接口、模型和 Key 是否可用。
 
@@ -113,22 +122,23 @@ Firefox 使用同一套运行时代码，但构建时会生成 Firefox 专用 ma
 - 发送后流式显示模型回复。
 - 生成中可停止请求并保留已生成内容。
 - 本地模型响应较慢时会展示动态等待状态。
-- 显示本轮耗时、首 token 时间和近似 token 数。
+- 显示本轮耗时、首 token 时间和 token 用量，优先采用服务端统计。
 - 第一轮对话完成后自动生成更准确的会话标题。
-- 回复支持 Markdown 段落、列表、加粗、代码块和表格。
-- 代码块支持一键复制。
+- Markdown 随回复流式更新，已完成的段落和代码块保留在原位。
+- 支持标题、嵌套列表、引用、强调、删除线和表格，代码块可复制并切换自动换行。
+- 请求失败会在对话中显示持久提示，可前往模型设置或按提示重试。
 - 输入框固定在页面底部。
 - 侧栏支持折叠，便于专注阅读。
 
 ## Prompt 模板
 
-侧栏和输入框提供总结、代码审查、问题排查、润色改写和制定计划的快捷预设。翻译通过独立翻译模式使用。
+输入框的下拉菜单提供总结、代码审查、问题排查、润色改写和制定计划等预设。侧栏根据聊天记录显示最常用的三项预设，首次使用时显示默认三项。「新建对话」和「翻译」入口固定显示。
 
 内置模板已适配简体中文、繁體中文、English、日本語、한국어、Français、Español 和 Deutsch。
 
 - 选择或切换预设保留已输入内容。
-- 输入框内显示紧凑预设标签，可展开查看提示词；点击标签旁的“×”恢复普通对话，输入文字保留。
-- 输入框仅显示简短功能提示，选择、切换和取消预设均保持输入框高度稳定。
+- 下拉菜单显示当前预设。选择「无预设」即可取消，已输入的文字会保留。
+- 输入框提供简短任务提示，选择、切换和取消预设均保持输入框高度稳定。
 - 发送时组合提示词与用户输入，并在消息中保存当次使用的预设名称和已解析提示词。预设之后修改或删除，历史上下文与重新生成仍使用原快照。
 - 翻译使用设置或输入框中选择的目标语言。
 
@@ -190,6 +200,7 @@ ollama serve
 - `scripts/build-extension.js`：Chrome 和 Firefox 扩展产物构建脚本。
 - `background.js`：后台网络与模型请求逻辑。
 - `chat.html`：独立标签页聊天界面。
-- `styles.css`：视觉系统与响应式布局。
-- `popup.js`：状态、设置、会话与界面逻辑。
+- `styles.css` 和 `src/styles/` 是样式入口及页面框架、设置、聊天和侧边栏的响应式样式。
+- `popup.js` 是工作台状态与界面入口。
+- `src/` 包含流式请求、Markdown、预设、界面文案和工作台共享模块。
 - `chrome-store/`：Chrome 商店文案、隐私、审核和发布资料。

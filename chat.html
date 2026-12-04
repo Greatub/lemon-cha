@@ -28,14 +28,9 @@
             <span class="icon-slot" data-icon="languages" aria-hidden="true"></span>
             <span class="menu-label">翻译</span>
           </button>
-          <div id="sidebarPromptPresets" class="sidebar-prompt-presets"></div>
-          <button id="conversationSearchToggle" type="button" class="sidebar-text-button conversation-search-button" aria-expanded="false" aria-controls="conversationSearchPanel">
-            <span class="icon-slot" data-icon="search" aria-hidden="true"></span>
-            <span class="menu-label">搜索对话</span>
-          </button>
-          <div id="conversationSearchPanel" class="conversation-search-panel hidden">
-            <label class="visually-hidden" for="conversationSearchInput">搜索对话</label>
-            <input id="conversationSearchInput" class="conversation-search-input" type="text" role="searchbox" placeholder="搜索标题或内容" autocomplete="off">
+          <div class="sidebar-preset-group" role="group" aria-labelledby="sidebarPresetHeading">
+            <div id="sidebarPresetHeading" class="conversation-tools-label" data-i18n="frequentPresets">常用预设</div>
+            <div id="sidebarPromptPresets" class="sidebar-prompt-presets"></div>
           </div>
         </div>
 
@@ -49,6 +44,16 @@
           </div>
           <div id="conversationList" class="conversation-list-body"></div>
         </nav>
+
+        <div class="sidebar-search">
+          <button id="conversationSearchToggle" type="button" class="sidebar-text-button conversation-search-button" aria-label="搜索对话" aria-controls="conversationSearchPanel">
+            <span class="icon-slot" data-icon="search" aria-hidden="true"></span>
+          </button>
+          <div id="conversationSearchPanel" class="conversation-search-panel" role="search">
+            <span class="icon-slot conversation-search-icon" data-icon="search" aria-hidden="true"></span>
+            <input id="conversationSearchInput" class="conversation-search-input" type="search" aria-label="搜索对话" placeholder="搜索标题或内容" autocomplete="off">
+          </div>
+        </div>
 
         <div class="sidebar-footer">
           <button id="settingsToggle" type="button" class="sidebar-text-button sidebar-settings-button" aria-expanded="false">
@@ -207,6 +212,11 @@
                   </select>
                 </label>
                 <p id="modelParameterNotice" class="model-parameter-notice wide-field hidden" role="status"></p>
+                <div class="settings-actions wide-field">
+                  <button id="checkHealth" class="secondary" type="button">检查连接</button>
+                  <button id="testOllama" class="secondary hidden" type="button">刷新本地模型</button>
+                </div>
+                <p id="healthStatus" class="model-connection-status wide-field" role="status" aria-atomic="true"></p>
                 <label class="wide-field">
                   <span data-i18n="systemPrompt">系统提示词</span>
                   <textarea id="systemPromptInput" rows="5"></textarea>
@@ -261,6 +271,17 @@
                     </div>
                   </div>
                 </div>
+                <div class="settings-section reset-action wide-field">
+                  <div class="reset-action-list">
+                    <h3 data-i18n="backupTitle">JSON 备份</h3>
+                    <p data-i18n="backupHelp">备份包含对话和设置，API Key 会自动移除。</p>
+                  </div>
+                  <div class="settings-actions-grid">
+                    <button id="exportChats" class="secondary" type="button">导出</button>
+                    <button id="importChats" class="secondary" type="button">导入</button>
+                  </div>
+                  <input id="importFile" type="file" accept=".json,application/json" hidden>
+                </div>
                 <div class="settings-section clear-history-section wide-field">
                   <h3 data-i18n="clearHistoryTitle">对话历史</h3>
                   <p data-i18n="clearHistoryHelp">清空所有对话历史，并创建一个空白新对话。设置、模型和提示词预设会保留。</p>
@@ -284,13 +305,6 @@
 
         <form id="chatForm" class="composer">
           <div class="composer-box">
-            <div id="presetContext" class="preset-context hidden">
-              <details id="presetDetails">
-                <summary aria-controls="presetInstructions"><span class="icon-slot" data-icon="chevronRight" aria-hidden="true"></span><span id="presetName"></span><span id="presetViewLabel"></span></summary>
-              </details>
-              <button id="removePreset" class="icon-button" type="button" aria-label="取消预设"></button>
-              <p id="presetInstructions"></p>
-            </div>
             <button id="scrollToBottom" class="scroll-to-bottom hidden" type="button" aria-label="回到最新消息">
               <span class="icon-slot" data-icon="chevronDown" aria-hidden="true"></span>
             </button>
@@ -300,7 +314,7 @@
                 <option value="">未配置</option>
               </select>
               <select id="promptTemplateSelect" aria-label="Prompt 预设">
-                <option value="">选择 Prompt 预设</option>
+                <option value="">无预设</option>
               </select>
               <select id="translationTargetSelect" aria-label="目标语言">
                 <option value="zh-CN" data-i18n="languageChinese">简体中文</option>
@@ -329,12 +343,22 @@
         </form>
       </section>
     </main>
+    <dialog id="workspaceConfirmation" class="workspace-confirmation" aria-labelledby="workspaceConfirmationText">
+      <form method="dialog">
+        <p id="workspaceConfirmationText"></p>
+        <div class="settings-actions">
+          <button class="secondary" type="submit" value="cancel" data-i18n="cancel" autofocus>取消</button>
+          <button type="submit" value="confirm" data-i18n="confirmAction">确认</button>
+        </div>
+      </form>
+    </dialog>
     <div id="toastRoot" class="toast-root" aria-live="polite">
       <div id="toast" class="toast hidden" role="status"></div>
     </div>
     <script src="src/components/AppIcon.js"></script>
     <script src="src/workspace-storage.js"></script>
     <script src="src/model-parameters.js"></script>
-    <script src="popup.js"></script>
+    <script src="src/workspace-text.js"></script>
+    <script type="module" src="popup.js"></script>
   </body>
 </html>

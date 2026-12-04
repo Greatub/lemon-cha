@@ -1,4 +1,4 @@
-if (typeof importScripts === "function") importScripts("src/model-parameters.js");
+if (typeof importScripts === "function") importScripts("src/model-parameters.js", "src/workspace-text.js");
 
 const extensionApi = globalThis.browser || globalThis.chrome;
 
@@ -274,7 +274,10 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "workspace:open-tab") {
     openChatWorkspace(sender.tab?.windowId)
       .then(() => sendResponse({ ok: true }))
-      .catch(() => sendResponse({ ok: false }));
+      .catch((error) => {
+        console.error("Could not open workspace tab:", error);
+        sendResponse({ ok: false, error: error.message || String(error) });
+      });
     return true;
   }
 
@@ -350,7 +353,7 @@ async function handleChatRequest(payload) {
     throw new Error(bt(config, "missingEndpointModel"));
   }
 
-  return config.provider === "ollama"
+  return config.provider === "ollama" || config.apiFormat === "ollama"
     ? callOllama(config, messages)
     : callCustomApi(config, messages);
 }
@@ -441,8 +444,8 @@ async function handleChatStream(payload, port, signal) {
 
   try {
     const meta = {
-      promptTokens: estimateTokens(messages.map((message) => message.content).join("\n")),
-      completionTokens: 0,
+      promptTokens: WorkspaceText.estimateTokens(messages.map((message) => message.content).join("\n")),
+      completionTokens: null,
       totalDurationMs: null,
       loadDurationMs: null,
       promptEvalDurationMs: null,
@@ -452,11 +455,19 @@ async function handleChatStream(payload, port, signal) {
       throw new Error(bt(config, "missingEndpointModel"));
     }
 
+    let content = "";
+    let reasoning = "";
+    const onDelta = (text, thought) => {
+      if (typeof text === "string") content += text;
+      if (typeof thought === "string") reasoning += thought;
+      postStreamDelta(port, text, thought);
+    };
     if (config.provider === "ollama" || config.apiFormat === "ollama") {
-      await streamOllama(config, messages, port, signal, meta);
+      await streamOllama(config, messages, onDelta, signal, meta);
     } else {
-      await streamCustomApi(config, messages, port, signal, meta);
+      await streamCustomApi(config, messages, onDelta, signal, meta);
     }
+    meta.completionTokens ??= WorkspaceText.estimateTokens(`${reasoning}\n${content}`);
     port.postMessage({ type: "done", meta });
   } catch (error) {
     if (error.name === "AbortError") {
@@ -490,11 +501,6 @@ function normalizeConfig(config) {
     answerLanguage: String(config.answerLanguage || "").trim(),
     translationLanguage: String(config.translationLanguage || "").trim()
   });
-}
-
-function clamp(value, min, max, fallback) {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
 }
 
 function createJsonHeaders(config) {
@@ -552,10 +558,6 @@ function createChatBody(config, messages, stream = false) {
 }
 
 async function callCustomApi(config, messages) {
-  if (config.apiFormat === "ollama") {
-    return callOllama(config, messages);
-  }
-
   await requireEndpointPermission(config.endpoint, config);
   const headers = createJsonHeaders(config);
 
@@ -573,7 +575,7 @@ async function callCustomApi(config, messages) {
     || "";
 }
 
-async function streamCustomApi(config, messages, port, signal, meta) {
+async function streamCustomApi(config, messages, onDelta, signal, meta) {
   await requireEndpointPermission(config.endpoint, config);
   const headers = createJsonHeaders(config);
   const body = createChatBody(config, messages, true);
@@ -593,7 +595,6 @@ async function streamCustomApi(config, messages, port, signal, meta) {
     await throwResponseError(response, "custom", config);
   }
 
-  let hasExactCompletionUsage = false;
   await readServerSentEvents(response, (data) => {
     if (data === "[DONE]") {
       return;
@@ -613,13 +614,8 @@ async function streamCustomApi(config, messages, port, signal, meta) {
     }
     if (Number.isFinite(parsed?.usage?.completion_tokens)) {
       meta.completionTokens = parsed.usage.completion_tokens;
-      hasExactCompletionUsage = true;
     }
-
-    if (!hasExactCompletionUsage) {
-      meta.completionTokens += estimateTokens(delta) + estimateTokens(reasoning);
-    }
-    postStreamDelta(port, delta, reasoning);
+    onDelta(delta, reasoning);
   });
 }
 
@@ -629,7 +625,7 @@ async function callOllama(config, messages) {
   return data?.message?.content || data?.response || "";
 }
 
-async function streamOllama(config, messages, port, signal, meta) {
+async function streamOllama(config, messages, onDelta, signal, meta) {
   const response = await sendOllamaChat(config, messages, true, signal);
   if (!response.ok) {
     await throwResponseError(response, "ollama", config);
@@ -641,12 +637,11 @@ async function streamOllama(config, messages, port, signal, meta) {
     }
     const delta = data.message?.content || data.response;
     const reasoning = data.message?.thinking;
-    meta.completionTokens += estimateTokens(delta) + estimateTokens(reasoning);
-    postStreamDelta(port, delta, reasoning);
+    onDelta(delta, reasoning);
     if (data.done) {
       meta.finishReason = data.done_reason || "stop";
       meta.promptTokens = data.prompt_eval_count ?? meta.promptTokens;
-      meta.completionTokens = data.eval_count ?? meta.completionTokens;
+      if (Number.isFinite(data.eval_count)) meta.completionTokens = data.eval_count;
       meta.totalDurationMs = nanosToMs(data.total_duration);
       meta.loadDurationMs = nanosToMs(data.load_duration);
       meta.promptEvalDurationMs = nanosToMs(data.prompt_eval_duration);
@@ -723,6 +718,7 @@ async function ensureOllamaCorsRule(url) {
   if (!origin || activeOllamaCorsOrigin === origin || !extensionApi.declarativeNetRequest?.updateDynamicRules) {
     return;
   }
+  const { port } = new URL(origin);
 
   const rule = {
     id: OLLAMA_CORS_RULE_ID,
@@ -738,7 +734,7 @@ async function ensureOllamaCorsRule(url) {
       ]
     },
     condition: {
-      regexFilter: `^${escapeRegExp(origin)}/.*`,
+      regexFilter: `^http://(localhost|127\\.0\\.0\\.1)${port ? `:${port}` : ""}/`,
       resourceTypes: ["xmlhttprequest", "other"]
     }
   };
@@ -782,10 +778,6 @@ function updateDynamicRules(options) {
   });
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function createJsonResponse(status, payload) {
   return new Response(JSON.stringify(payload), {
     status,
@@ -809,14 +801,6 @@ function createOllamaChatBody(config, messages, stream) {
   return body;
 }
 
-function estimateTokens(text) {
-  const value = String(text || "").trim();
-  if (!value) return 0;
-  const cjk = (value.match(/[\u4e00-\u9fff]/g) || []).length;
-  const words = (value.replace(/[\u4e00-\u9fff]/g, " ").match(/[A-Za-z0-9_]+/g) || []).length;
-  return Math.max(1, Math.ceil(cjk * 0.6 + words * 1.3));
-}
-
 function nanosToMs(value) {
   return Number.isFinite(value) ? Math.round(value / 1_000_000) : null;
 }
@@ -831,7 +815,7 @@ function prepareMessages(config, messages) {
     });
   }
 
-  const answerLanguage = languageName(config.answerLanguage);
+  const answerLanguage = WorkspaceText.languageName(config.answerLanguage);
   if (answerLanguage) {
     prepared.unshift({
       role: "system",
@@ -850,20 +834,6 @@ function prepareMessages(config, messages) {
     },
     ...prepared
   ];
-}
-
-function languageName(language) {
-  const names = {
-    "zh-CN": "简体中文",
-    "zh-TW": "繁體中文",
-    "en-US": "English",
-    "ja-JP": "日本語",
-    "ko-KR": "한국어",
-    "fr-FR": "Français",
-    "es-ES": "Español",
-    "de-DE": "Deutsch"
-  };
-  return names[language] || "";
 }
 
 async function readJsonResponse(response, provider = "custom", config = {}) {

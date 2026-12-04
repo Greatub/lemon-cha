@@ -1,9 +1,14 @@
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
-const { test } = require("node:test");
+const { before, test } = require("node:test");
 const { runInNewContext } = require("node:vm");
 const source = readFileSync(path.join(__dirname, "..", "popup.js"), "utf8");
+let modelPresets;
+before(async () => {
+  ({ MODEL_PRESETS: modelPresets } = await import("../src/presets.mjs"));
+});
+
 function section(start, end) {
   return source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
 }
@@ -20,12 +25,12 @@ function loadModels(settings = {}) {
     set(value) { this.options.forEach((option) => { option.selected = option.value === value; }); }
   });
   const functions = [
-    section("const MODEL_PRESETS =", "const extensionApi ="),
     section("function preserveLegacyModelConfig(", "function saveCurrentModelConfig("),
     section("function renderToolbarModelOptions(", "function persistCurrentProviderFields("),
     section("function applyPreset(", "function applyDefaultPromptSelection(")
   ].join("\n");
   const api = runInNewContext(`${functions}\n({ preserveLegacyModelConfig, getModelConfigForPreset, renderToolbarModelOptions, toolbarModelValueFor, applyPreset })`, {
+    MODEL_PRESETS: modelPresets,
     ModelParameters: require("../src/model-parameters.js"),
     state,
     DEFAULT_SETTINGS: { customModel: "deepseek-chat", customEndpoint: "https://api.deepseek.com/chat/completions", customFormat: "openai", ollamaModel: "llama3.1" },

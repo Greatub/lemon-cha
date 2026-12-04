@@ -1,6 +1,8 @@
 const { existsSync, readFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
+const { parseTarget, createManifest } = require("./manifest-utils");
+const { walkCssRules } = require("./css-rules");
 
 const root = path.resolve(__dirname, "..");
 const syntaxOnly = process.argv.includes("--syntax-only");
@@ -8,6 +10,13 @@ const target = parseTarget(process.argv);
 
 const runtimeFiles = [
   "src/model-parameters.js",
+  "src/workspace-text.js",
+  "src/ui-text.mjs",
+  "src/presets.mjs",
+  "src/markdown.mjs",
+  "src/chat-stream.mjs",
+  "src/components/CustomSelect.mjs",
+  "src/components/WorkspaceConfirmation.mjs",
   "background.js",
   "popup.js",
   "local-ollama-proxy.js",
@@ -41,7 +50,10 @@ function checkFileExists(relativePath) {
 }
 
 function checkJavaScriptSyntax(relativePath) {
-  const result = spawnSync(process.execPath, ["--check", path.join(root, relativePath)], {
+  const isModuleEntry = relativePath === "popup.js";
+  const args = isModuleEntry ? ["--input-type=module", "--check"] : ["--check", path.join(root, relativePath)];
+  const result = spawnSync(process.execPath, args, {
+    input: isModuleEntry ? readFileSync(path.join(root, relativePath), "utf8") : undefined,
     cwd: root,
     encoding: "utf8"
   });
@@ -63,58 +75,11 @@ function readJson(relativePath) {
   }
 }
 
-function parseTarget(argv) {
-  const targetArg = argv.find((arg) => arg.startsWith("--target"));
-  if (!targetArg) {
-    return "all";
-  }
-
-  const value = targetArg?.includes("=")
-    ? targetArg.split("=")[1]
-    : argv[argv.indexOf(targetArg) + 1];
-
-  if (!value) {
-    return "all";
-  }
-
-  if (["all", "chrome", "firefox"].includes(value)) {
-    return value;
-  }
-
-  fail(`unsupported validation target: ${value}`);
-  return "all";
-}
-
-function createManifestForTarget(baseManifest, browserTarget) {
-  const manifest = structuredClone(baseManifest);
-
-  if (browserTarget === "firefox") {
-    delete manifest.side_panel;
-    manifest.permissions = manifest.permissions.filter((permission) => permission !== "sidePanel");
-    manifest.background = {
-      scripts: ["src/model-parameters.js", baseManifest.background?.service_worker].filter(Boolean)
-    };
-    manifest.browser_specific_settings = {
-      ...(manifest.browser_specific_settings || {}),
-      gecko: {
-        id: "lemon-cha@georgehuang.local",
-        data_collection_permissions: {
-          required: ["none"]
-        },
-        strict_min_version: "113.0",
-        ...(manifest.browser_specific_settings?.gecko || {})
-      }
-    };
-  }
-
-  return manifest;
-}
-
 function validateManifest(browserTarget) {
   const baseManifest = readJson("manifest.json");
   if (!baseManifest) return;
 
-  const manifest = createManifestForTarget(baseManifest, browserTarget);
+  const manifest = createManifest(baseManifest, browserTarget);
   if (!manifest) return;
 
   if (manifest.manifest_version !== 3) {
@@ -174,14 +139,17 @@ function validateHtmlReferences() {
   }
 }
 
-function validateCssInteractionStates() {
-  const css = readFileSync(path.join(root, "styles.css"), "utf8");
-  const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
-  let match;
-
-  while ((match = rulePattern.exec(css)) !== null) {
-    const selector = match[1].trim();
-    const declarations = match[2];
+function validateCssInteractionStates(relativePath = "styles.css", seen = new Set()) {
+  if (seen.has(relativePath)) return;
+  seen.add(relativePath);
+  checkFileExists(relativePath);
+  const filename = path.join(root, relativePath);
+  if (!existsSync(filename)) return;
+  const css = readFileSync(filename, "utf8");
+  for (const [, reference] of css.matchAll(/^\s*@import\s+['"]([^'"]+)['"]/gm)) {
+    validateCssInteractionStates(path.join(path.dirname(relativePath), reference), seen);
+  }
+  walkCssRules(css, (selector, declarations) => {
     if (selector.includes(":hover") && /\bbox-shadow\s*:/.test(declarations)) {
       fail(`hover styles must not use box-shadow; use background/border changes instead: ${selector}`);
     }
@@ -197,7 +165,7 @@ function validateCssInteractionStates() {
     if (isContextualSettingsState) {
       fail(`settings component interaction states must use the shared component rules: ${selector}`);
     }
-  }
+  });
 }
 
 for (const file of requiredExtensionFiles) {

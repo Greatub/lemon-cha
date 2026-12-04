@@ -1,11 +1,11 @@
-# Product screenshots — 0.2.8
+# Product screenshots — 0.2.10
 
-Captured November 29, 2026 from the Chrome build in an isolated temporary browser profile. All five files are 1280×800 RGB JPEGs, with fictional conversations and an empty API key. No personal browser data or paid model requests were used.
+Captured December 5, 2026 from the Chrome build in an isolated temporary browser profile. All five files are 1280×800 RGB JPEGs. The conversations and reading page are fictional, and the API key field is empty.
 
-1. `chat-main-1280x800.jpg` — workspace, sidebar shortcuts, and conversation.
-2. `prompt-presets-1280x800.jpg` — inline code-review tag, right-hand cancel control, instruction preview, and preserved draft input.
+1. `chat-main-1280x800.jpg` shows the workspace, frequent presets, and search above Settings.
+2. `prompt-presets-1280x800.jpg` shows the composer’s preset dropdown with Code review selected and a draft still in the input.
 3. `translation-1280x800.jpg` — a dedicated Chinese-to-English translation chat.
 4. `settings-models-1280x800.jpg` — current DeepSeek configuration; API key is empty.
 5. `side-panel-1280x800.jpg` — actual extension UI captured at 400×800, composed at native size beside a fictional reading page on the required store canvas. This illustrates working alongside a page; it does not imply automatic page extraction.
 
-The same files are used by both READMEs and the Chrome Web Store. The previous two early UI screenshots have been replaced. Existing v2 logos and promotional artwork are unchanged.
+Both READMEs use this gallery. These are the five images prepared for the 0.2.10 Chrome Web Store submission.

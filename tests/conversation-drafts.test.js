@@ -11,9 +11,8 @@ function loadConversationDrafts(config) {
     "en-US": { newChatTitle: "New Chat", translateMode: "Translate" },
     "zh-CN": { newChatTitle: "新对话", translateMode: "翻译" }
   };
-  const state = { conversations: [], draftConversation: null, activeConversationId: "" };
+  const state = { conversations: [], draftConversation: null, activeConversationId: "", requestErrors: new Map() };
   const saves = [];
-  const notices = [];
   const stateFunctions = popup.slice(popup.indexOf("function normalizeConversationMode("), popup.indexOf("function getActiveConfig("));
   const submit = popup.slice(popup.indexOf("async function submitPrompt("), popup.indexOf("function buildTranslationRequestPrompt("));
   const api = runInNewContext(`${stateFunctions}\n${submit}\n({ startConversationDraft, getActiveConversation, readStoredConversations, submitPrompt })`, {
@@ -22,7 +21,7 @@ function loadConversationDrafts(config) {
     t: (key) => labels["en-US"][key] || key,
     els: { promptInput: { value: "Draft text" } },
     getActiveConfig: () => config,
-    pushSystemMessage: (message) => notices.push(message),
+    renderMessages() {},
     resizePromptInput() {},
     titleFromPrompt: (_conversation, prompt) => prompt,
     getContextMessages: () => [],
@@ -31,7 +30,7 @@ function loadConversationDrafts(config) {
     async generateAssistantResponse() {},
     generateConversationTitle() {}
   });
-  return { ...api, state, saves, notices };
+  return { ...api, state, saves };
 }
 
 test("blank chat and translation drafts stay outside history until the first message", async () => {
@@ -58,7 +57,7 @@ test("a draft stays temporary if the required model configuration is missing", a
   await app.submitPrompt(draft, "Try sending");
   assert.equal(app.getActiveConversation(), draft);
   assert.deepEqual(app.saves, []);
-  assert.deepEqual(app.notices, ["missingEndpointModel"]);
+  assert.equal(app.state.requestErrors.get(draft.id).detail, "missingEndpointModel");
 });
 
 test("only untouched legacy placeholders are filtered from stored history", () => {

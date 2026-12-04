@@ -113,16 +113,22 @@ const ModelParameters = (() => {
     const window = profile(c).contextWindow;
     if (!window) return messages;
     // UTF-8 bytes provide a conservative estimate; providers remain the authority on token counts.
-    const size = (items) => items.reduce((sum, message) => sum + new TextEncoder().encode(String(message.content || "") + String(message.reasoning_content || "")).length + 16, 0);
+    const encoder = new TextEncoder();
+    const size = (message) => encoder.encode(String(message.content || "") + String(message.reasoning_content || "")).length + 16;
     const budget = window - c.maxTokens - 1024;
     const system = messages.filter((message) => message.role === "system");
-    let conversation = messages.filter((message) => message.role !== "system");
-    while (size([...system, ...conversation]) > budget) {
-      const nextTurn = conversation.findIndex((message, index) => index > 0 && message.role === "user");
-      if (nextTurn < 0) throw new RangeError("contextLimitExceeded");
-      conversation = conversation.slice(nextTurn);
+    const conversation = messages.filter((message) => message.role !== "system");
+    const sizes = conversation.map(size);
+    let total = system.reduce((sum, message) => sum + size(message), 0)
+      + sizes.reduce((sum, bytes) => sum + bytes, 0);
+    if (total <= budget) return [...system, ...conversation];
+    for (let index = 1; index < conversation.length; index += 1) {
+      total -= sizes[index - 1];
+      if (conversation[index].role === "user" && total <= budget) {
+        return [...system, ...conversation.slice(index)];
+      }
     }
-    return [...system, ...conversation];
+    throw new RangeError("contextLimitExceeded");
   }
 
   return { number, profile, normalize, requiresThinking, temperatureManaged, requestParameters, selectTurns, wireMessages, fitContext };
