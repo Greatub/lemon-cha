@@ -23,7 +23,15 @@ const WorkspaceStorage = (() => {
   function mergeSettings(base, local, latest) {
     const merged = mergeFields(base, local, latest);
     if (!equal(base.modelConfigs, local.modelConfigs)) {
-      merged.modelConfigs = mergeFields(base.modelConfigs || {}, local.modelConfigs || {}, latest?.modelConfigs);
+      const before = base.modelConfigs || {};
+      const after = local.modelConfigs || {};
+      const current = latest?.modelConfigs || {};
+      merged.modelConfigs = mergeFields(before, after, current);
+      for (const [key, config] of Object.entries(after)) {
+        if (config && typeof config === "object" && !Array.isArray(config) && !equal(before[key], config)) {
+          merged.modelConfigs[key] = mergeFields(before[key] || {}, config, current[key] || before[key]);
+        }
+      }
     }
     return merged;
   }
@@ -67,12 +75,15 @@ const WorkspaceStorage = (() => {
 
   function create(storage, locks) {
     const baseline = {};
+    const viewSnapshot = {};
     let writes = Promise.resolve();
     let pending = 0;
     let revision = 0;
 
     function accept(values) {
-      Object.assign(baseline, structuredClone(values));
+      const snapshot = structuredClone(values);
+      Object.assign(baseline, snapshot);
+      Object.assign(viewSnapshot, snapshot);
     }
 
     function save(values, { replace = [] } = {}) {
@@ -86,10 +97,10 @@ const WorkspaceStorage = (() => {
         const conflict = { value: false };
         for (const key of keys) {
           const local = snapshot[key];
-          const base = baseline[key];
+          const base = viewSnapshot[key];
           if (replace.includes(key)) {
             updates[key] = local;
-          } else if (!equal(base, local)) {
+          } else if (!equal(base, local) && !equal(baseline[key], local)) {
             if (recordKeys.includes(key)) {
               updates[key] = mergeRecords(key, base || [], local, latest[key] || [], conflict);
             } else if (key === "settings") {
@@ -100,7 +111,9 @@ const WorkspaceStorage = (() => {
           }
         }
         if (Object.keys(updates).length) await storage.set(updates);
-        accept(snapshot);
+        // Pending saves can still contain values from before the view refreshes.
+        Object.assign(viewSnapshot, snapshot);
+        Object.assign(baseline, structuredClone({ ...latest, ...updates }));
         return conflict.value;
       };
 

@@ -183,10 +183,17 @@ const APP_ICON_PATHS = {
   ]
 };
 
+const appIconTemplates = new Map();
+
 function createAppIcon(name, options = {}) {
   const size = options.size || APP_ICON_DEFAULTS.size;
   const strokeWidth = options.strokeWidth || APP_ICON_DEFAULTS.strokeWidth;
-  const paths = APP_ICON_PATHS[name] || APP_ICON_PATHS.messageCircle;
+  const key = Object.hasOwn(APP_ICON_PATHS, name) ? name : "messageCircle";
+  if (!appIconTemplates.has(key)) {
+    const template = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    template.innerHTML = APP_ICON_PATHS[key].join("");
+    appIconTemplates.set(key, template);
+  }
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.classList.add("app-icon");
   icon.setAttribute("viewBox", "0 0 24 24");
@@ -206,11 +213,7 @@ function createAppIcon(name, options = {}) {
     icon.setAttribute("aria-hidden", "true");
   }
 
-  for (const path of paths) {
-    const template = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    template.innerHTML = path;
-    icon.append(...template.childNodes);
-  }
+  icon.append(...appIconTemplates.get(key).cloneNode(true).childNodes);
 
   return icon;
 }

@@ -104,3 +104,46 @@ test("legacy settings keep unrelated changes from another view", async () => {
   ]);
   assert.deepEqual(stored.settings, { theme: "dark", modelConfigs: { first: { model: "a" }, second: { model: "b" } } });
 });
+
+test("queued saves from a stale view preserve merged records and fields", async () => {
+  const a = { id: "a", title: "First", messages: [] };
+  const b = { id: "b", title: "Second", messages: [] };
+  const { stored, openView } = createSharedWorkspace({ conversations: [a] });
+  const tab = openView();
+  const panel = openView();
+  await tab.save({ conversations: [b, { ...a, messages: ["reply"] }] });
+
+  const conflicts = await Promise.all([
+    panel.save({ conversations: [{ ...a, title: "Renamed" }] }),
+    panel.save({ conversations: [{ ...a, title: "Renamed again" }] })
+  ]);
+  assert.deepEqual(conflicts, [false, false]);
+  assert.deepEqual(stored.conversations, [b, { ...a, title: "Renamed again", messages: ["reply"] }]);
+});
+
+test("saving the merged snapshot again preserves newer changes from another view", async () => {
+  const a = { id: "a", title: "First", messages: [] };
+  const { stored, openView } = createSharedWorkspace({ conversations: [a] });
+  const tab = openView();
+  const panel = openView();
+  await tab.save({ conversations: [{ ...a, messages: ["first reply"] }] });
+  await panel.save({ conversations: [{ ...a, title: "Renamed" }] });
+  const merged = structuredClone(stored.conversations);
+  await tab.save({ conversations: [{ ...a, messages: ["second reply"] }] });
+
+  assert.equal(await panel.save({ conversations: merged }), false);
+  assert.deepEqual(stored.conversations, [{ ...a, title: "Renamed", messages: ["second reply"] }]);
+});
+
+test("separate views merge changes and field removals in the same model configuration", async () => {
+  const first = { model: "a", temperature: 0.7, maxTokens: 100 };
+  const { stored, openView } = createSharedWorkspace({ settings: { modelConfigs: { first } } });
+  const tab = openView();
+  const panel = openView();
+  await tab.save({ settings: { modelConfigs: { first: { ...first, model: "b" } } } });
+  await panel.save({ settings: { modelConfigs: { first: { model: "a", temperature: 0 } } } });
+
+  assert.deepEqual(stored.settings.modelConfigs, { first: { model: "b", temperature: 0 } });
+  await panel.save({ settings: { modelConfigs: {} } });
+  assert.deepEqual(stored.settings.modelConfigs, {});
+});

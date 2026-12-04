@@ -1,0 +1,102 @@
+body.side-panel {
+  --app-min-width: 0px;
+  --composer-input-action-space: calc(2 * var(--compact-control-height) + var(--space-sm) + var(--composer-action-inset));
+  overflow-x: hidden;
+}
+
+.side-panel .app {
+  position: relative;
+  grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
+}
+
+.side-panel:not(.sidebar-collapsed) .sidebar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(292px, calc(100% - var(--space-lg)));
+}
+
+.side-panel:not(.sidebar-collapsed) .brand {
+  flex-direction: row-reverse;
+  padding-inline: var(--collapsed-sidebar-inline-padding) var(--space-md);
+}
+
+.panel-sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 110;
+  background: color-mix(in srgb, var(--color-tertiary) 18%, transparent);
+}
+
+.side-panel .workspace[inert] [data-tooltip]::after {
+  visibility: hidden;
+}
+
+.side-panel .workspace {
+  grid-column: 2;
+  --rail-padding: var(--space-sm);
+}
+
+.side-panel .chat-status {
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.side-panel .composer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.side-panel .composer-actions .custom-select-button {
+  width: 100%;
+  height: var(--compact-control-height);
+  min-height: var(--compact-control-height);
+  padding-left: var(--space-xs);
+}
+
+.side-panel .composer-actions .custom-select-menu {
+  min-width: 0;
+  width: max-content;
+  max-width: min(220px, calc(100vw - var(--sidebar-collapsed-width) - 2 * var(--space-lg)));
+}
+
+.side-panel .composer-actions .custom-select:has(#promptTemplateSelect, #translationTargetSelect) .custom-select-menu {
+  right: 0;
+  left: auto;
+}
+
+.side-panel .composer-send-actions {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.side-panel .settings,
+.side-panel .settings-surface {
+  padding: var(--space-md);
+}
+
+.side-panel .settings-surface {
+  box-sizing: border-box;
+  height: 100%;
+  max-height: none;
+}
+
+.side-panel .settings-body {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+
+.side-panel .settings-form,
+.side-panel .settings-tab-panel {
+  gap: var(--space-sm);
+}
+
+.side-panel .settings-tab-panel .custom-select-menu {
+  overscroll-behavior: contain;
+}
+
+.side-panel .settings-page-header {
+  margin-bottom: var(--space-sm);
+  padding-bottom: var(--space-sm);
+}

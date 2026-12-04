@@ -4,7 +4,7 @@
 
 English is the source of truth for project documentation and release notes. The Chinese README is a supplementary translation; update it when user-facing behavior changes.
 
-lemon cha is a lightweight Chrome and Firefox extension that opens a dedicated AI chat workspace for two kinds of model providers:
+lemon cha is a lightweight Chrome and Firefox extension that opens a dedicated AI chat workspace. The current source version is **0.2.10**. It supports two kinds of model providers:
 
 - Custom LLM APIs that use an OpenAI Chat Completions-compatible format.
 - Local Ollama models, with `http://127.0.0.1:11434/api/chat` as the default endpoint.
@@ -14,11 +14,11 @@ lemon cha is a lightweight Chrome and Firefox extension that opens a dedicated A
 
 ## Screenshots
 
-Current 0.2.8 interface with fictional demo content. Side Panel is shown at 400px beside a fictional reading page; this is a composed illustration, not automatic page extraction.
+These screenshots show version 0.2.10 with fictional demo content. The 400px Side Panel is shown alongside a fictional reading page in a composed illustration.
 
 ![Chat workspace](chrome-store/assets/screenshots/chat-main-1280x800.jpg)
 
-![Inline prompt preset and instructions](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
+![Prompt preset dropdown and draft](chrome-store/assets/screenshots/prompt-presets-1280x800.jpg)
 
 ![Translation chat](chrome-store/assets/screenshots/translation-1280x800.jpg)
 
@@ -49,11 +49,13 @@ lemon cha is a lightweight Manifest V3 extension without a frontend bundler. The
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
-- `npm run lint`: validates required extension files, Chrome and Firefox Manifest V3 setup, HTML asset references, and JavaScript syntax.
+- `npm run lint`: validates required files, Chrome and Firefox Manifest V3 setup, HTML asset references, JavaScript syntax, and CSS interaction rules, including those inside `@media` and `@supports`.
 - `npm run typecheck`: runs a lightweight syntax-oriented validation pass for this vanilla JavaScript project.
+- `npm test`: runs the Node.js regression suite.
 - `npm run build`: copies runtime files into `dist/lemon-cha` for Chrome and `dist/lemon-cha-firefox` for Firefox.
 - `npm run build:chrome`: builds only the Chrome package.
 - `npm run build:firefox`: builds only the Firefox package.
@@ -75,7 +77,7 @@ If the API format is OpenAI-compatible and the endpoint only contains the domain
 
 Built-in provider presets include DeepSeek, OpenAI, Qwen DashScope, Kimi, SiliconFlow, OpenRouter, Groq, and local Ollama. The composer shows each service with its configured model name. Adding an API key or changing that model updates the existing service entry. Independently configured custom endpoints appear as their own entries; settings always retain the Custom entry for adding one.
 
-When you save an endpoint outside the built-in hosts in Chrome, grant access to its site in the Chrome prompt. If you later remove the grant, save the endpoint again to restore access.
+When checking or saving an endpoint outside the built-in hosts in Chrome, grant access to its host when prompted. If you later remove that grant, check the connection or save the endpoint again to restore access.
 
 ## Model parameter compatibility
 
@@ -90,10 +92,15 @@ Context limits count user turns, retaining their assistant replies. Known contex
 - Create new conversations.
 - Switch between saved chats from the sidebar.
 - Organize chats inside folders.
-- Rename or delete conversations.
-- Export the current chat as Markdown.
-- Import or export JSON records containing conversations, settings, and custom prompt presets.
+- Search titles and messages from the field above Settings. Select the magnifier in the collapsed sidebar to expand it and focus search.
+- Rename conversations and folders inline. Press `Enter` to save or `Esc` to cancel.
+- Export a chat as Markdown from its conversation menu.
+- Use **Settings → Data & Reset → JSON backup** to export conversations, folders, settings, and custom prompt presets, or to restore them from JSON. Import asks for confirmation before replacing the current workspace. Exported backups omit API keys. Re-enter the keys you need after restoring a backup.
 - Clear history or restore factory defaults from the data settings area.
+
+### Keyboard shortcuts
+
+With focus in the workspace, use `Cmd/Ctrl+K` for conversation search, `Cmd/Ctrl+Shift+O` for a new chat, or `/` in the empty chat composer for prompt presets. Use `↑` and `↓` to move through a dropdown, `Home` and `End` to jump to the first or last option, and `Enter` to choose it. `Esc` closes the active dropdown or settings view.
 
 ## Message actions
 
@@ -106,7 +113,7 @@ Each assistant or user message can expose compact actions such as:
 
 ## Connection checks
 
-The connection checker supports:
+Use **Settings → Model Settings** to check a connection with the values currently entered in the form before saving them. For Ollama, use **Refresh local models** to populate the model list.
 
 - Ollama `/api/tags` for model discovery and reachability checks
 - OpenAI-compatible lightweight test requests for endpoint, model, and API key verification
@@ -116,22 +123,23 @@ The connection checker supports:
 - Streaming model responses
 - Stop generation while preserving partial output
 - Dynamic waiting state for slower local models
-- Generation timing and approximate token metrics
+- Generation timing and token metrics, using provider counts when available
 - Automatic first-turn conversation title generation
-- Markdown rendering for paragraphs, lists, emphasis, code blocks, and tables
-- Copy button inside code blocks
+- Incremental Markdown rendering that keeps completed blocks in place as replies stream
+- Markdown headings, nested lists, block quotes, emphasis, strikethrough, tables, and code blocks with copy and line-wrap controls
+- Request errors stay visible in the conversation with a link to model settings and a retry action when available
 - Persistent bottom composer for long conversations
 - Collapsible sidebar for a cleaner reading surface
 
 ## Prompt presets
 
-The sidebar and composer provide reusable presets for summarization, code review, troubleshooting, rewriting, and planning. Translation remains available through the dedicated translation mode.
+The composer offers reusable presets for summarization, code review, troubleshooting, rewriting, and planning. The sidebar shows the three presets you have used most in saved conversations, with a default set until you use them. New Chat and Translation have permanent buttons.
 
 Built-in templates are localized for Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, Spanish, and German.
 
 - Selecting or switching a preset preserves the text you have entered.
-- A compact preset tag inside the composer shows the selected action. Expand it to view its instructions, or use the adjacent × button to return to ordinary chat without clearing your text.
-- The input shows a short task hint instead of the full instructions. Selecting, switching, and removing presets preserves the composer height.
+- The composer dropdown shows the active preset. Choose **No preset** to clear it and keep your text.
+- The input shows a short task hint. Selecting, switching, or clearing a preset keeps the composer height stable.
 - Instructions and user text are combined when sending. Each user message stores the preset name and resolved instructions used for that message, so context and regeneration retain the original preset even if it is later changed or removed.
 - Translation uses the target language selected in Settings or the composer.
 
@@ -193,6 +201,7 @@ ollama serve
 - `scripts/build-extension.js`: Chrome and Firefox extension package builder
 - `background.js`: background networking and provider calls
 - `chat.html`: dedicated chat page
-- `styles.css`: visual system and responsive layout
-- `popup.js`: state, settings, conversations, and UI flows
+- `styles.css` and `src/styles/`: stylesheet entry and responsive styles for the shell, settings, chat, and side panel
+- `popup.js`: workspace state and UI entry point
+- `src/`: native modules for chat streams, Markdown, presets, translations, and shared workspace logic
 - `chrome-store/`: Chrome Web Store listing, privacy, review, and release materials

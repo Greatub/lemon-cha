@@ -4,9 +4,15 @@ const http = require("http");
 
 const proxyPort = Number(process.env.PROXY_PORT || 8787);
 const ollamaBaseUrl = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
+const maxBodyBytes = 2 * 1024 * 1024;
 
 const server = http.createServer(async (request, response) => {
-  setCorsHeaders(response);
+  const { origin } = request.headers;
+  if (origin && !/^(?:chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origin)) {
+    sendJson(response, 403, { error: "Only browser extensions and local clients can use this proxy." });
+    return;
+  }
+  setCorsHeaders(response, origin);
 
   if (request.method === "OPTIONS") {
     response.writeHead(204);
@@ -20,7 +26,15 @@ const server = http.createServer(async (request, response) => {
   }
 
   try {
+    if (Number(request.headers["content-length"]) > maxBodyBytes) {
+      sendJson(response, 413, { error: "Request exceeds the 2 MiB limit." });
+      return;
+    }
     const body = await readRequestBody(request);
+    if (!body) {
+      sendJson(response, 413, { error: "Request exceeds the 2 MiB limit." });
+      return;
+    }
     const upstreamUrl = new URL(request.url, ollamaBaseUrl);
     const upstream = await fetch(upstreamUrl, {
       method: request.method,
@@ -29,10 +43,7 @@ const server = http.createServer(async (request, response) => {
     });
 
     response.writeHead(upstream.status, {
-      "Content-Type": upstream.headers.get("content-type") || "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+      "Content-Type": upstream.headers.get("content-type") || "application/json"
     });
 
     if (!upstream.body) {
@@ -48,6 +59,10 @@ const server = http.createServer(async (request, response) => {
     }
     response.end();
   } catch (error) {
+    if (response.headersSent) {
+      response.destroy(error);
+      return;
+    }
     sendJson(response, 502, {
       error: `Proxy failed to reach Ollama at ${ollamaBaseUrl}: ${error.message}`
     });
@@ -70,8 +85,9 @@ server.listen(proxyPort, "127.0.0.1", () => {
   printOllamaStatus();
 });
 
-function setCorsHeaders(response) {
-  response.setHeader("Access-Control-Allow-Origin", "*");
+function setCorsHeaders(response, origin) {
+  response.setHeader("Vary", "Origin");
+  if (origin) response.setHeader("Access-Control-Allow-Origin", origin);
   response.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
 }
@@ -91,19 +107,22 @@ function copyForwardHeaders(headers) {
 function readRequestBody(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    request.on("data", (chunk) => chunks.push(chunk));
+    let bytes = 0;
+    request.on("data", (chunk) => {
+      bytes += chunk.length;
+      if (bytes <= maxBodyBytes) chunks.push(chunk);
+      else {
+        chunks.length = 0;
+        resolve(null);
+      }
+    });
     request.on("error", reject);
     request.on("end", () => resolve(Buffer.concat(chunks)));
   });
 }
 
 function sendJson(response, status, payload) {
-  response.writeHead(status, {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
-  });
+  response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(payload));
 }
 

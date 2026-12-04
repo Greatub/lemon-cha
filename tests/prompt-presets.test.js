@@ -17,8 +17,7 @@ function loadPresets() {
   const state = { composerMode: "chat" };
   const els = {
     promptInput: { value: "My existing text" },
-    promptTemplateSelect: { value: "" },
-    presetDetails: { open: true }
+    promptTemplateSelect: { value: "" }
   };
   const functions = [
     section("function selectedPromptPresetSnapshot(", "function syncThinkingToggle("),
@@ -53,13 +52,27 @@ test("switching or removing a preset preserves entered text and restores ordinar
     app.applyPromptPreset(id, { fromSidebar: true });
     assert.equal(app.els.promptInput.value, "My existing text");
     assert.equal(app.els.promptTemplateSelect.value, id);
-    assert.equal(app.els.presetDetails.open, false);
   }
   assert.equal(app.selectedPromptPresetSnapshot(), null);
   assert.equal(app.composePresetPrompt("Hello", null), "Hello");
   app.applyPromptPreset("summarize");
   app.state.composerMode = "translate";
   assert.equal(app.selectedPromptPresetSnapshot(), null);
+});
+
+test("sidebar presets rank actual user-message usage and keep a stable default order", async () => {
+  const { topSidebarPresets } = await import("../src/presets.mjs");
+  const ids = (templates) => templates.map(({ id }) => id);
+  const custom = [{ id: "mine", name: "My preset" }];
+  assert.deepEqual(ids(topSidebarPresets([], custom)), ["summarize", "code-review", "debug"]);
+
+  const use = (id, role = "user") => ({ role, promptPreset: { id } });
+  const history = [
+    { messages: [use("writing"), use("mine"), use("mine"), use("summarize", "assistant")] },
+    { messages: [use("writing"), use("mine"), use("plan"), use("removed"), use("translate-polish")] }
+  ];
+  assert.deepEqual(ids(topSidebarPresets(history, custom)), ["mine", "writing", "plan"]);
+  assert.deepEqual(ids(topSidebarPresets(history, [])), ["writing", "plan", "summarize"]);
 });
 
 test("regeneration and context use the sent snapshot after a preset changes or is removed", async () => {

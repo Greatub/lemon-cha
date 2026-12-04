@@ -16,6 +16,7 @@ function loadBackground(fetch = () => assert.fail("Unexpected network request"),
     })
   `, {
     ModelParameters: require("../src/model-parameters.js"),
+    WorkspaceText: require("../src/workspace-text.js"),
     chrome: {
       action: { onClicked: { addListener } },
       ...api,
@@ -101,6 +102,35 @@ test("Ollama applies both prompts for streaming and non-streaming requests", asy
   }
 });
 
+test("Ollama uses one port-scoped Origin rule for localhost and 127.0.0.1", async () => {
+  const rules = [];
+  const requests = [];
+  const background = loadBackground((url) => {
+    requests.push(url);
+    return url.endsWith("/api/tags")
+      ? Response.json({ models: [{ name: "local" }] })
+      : Response.json({ message: { content: "Hello" } });
+  }, {
+    declarativeNetRequest: {
+      updateDynamicRules({ addRules }, done) {
+        rules.push(...addRules);
+        done();
+      }
+    }
+  });
+  for (const host of ["localhost", "127.0.0.1"]) {
+    const config = { endpoint: `http://${host}:11434`, model: "local", provider: "custom", apiFormat: "ollama" };
+    assert.equal((await background.checkModelHealth({ config })).status, "ok");
+    assert.equal(await background.handleChatRequest({ config }), "Hello");
+  }
+  assert.equal(rules.length, 1);
+  const filter = new RegExp(rules[0].condition.regexFilter);
+  assert.equal(requests.length, 4);
+  assert.ok(requests.every((url) => filter.test(url)));
+  assert.equal(filter.test("http://localhost:11435/api/chat"), false);
+  assert.equal(filter.test("http://localhost.example:11434/api/chat"), false);
+});
+
 test("Ollama retries once without think when a model rejects it", async () => {
   const bodies = [];
   const background = loadBackground((_url, options) => {
@@ -138,6 +168,21 @@ test("OpenAI-compatible streams preserve exact zero usage and separate reasoning
   ]);
   assert.equal(events.at(-1).meta.promptTokens, 2);
   assert.equal(events.at(-1).meta.completionTokens, 0);
+});
+
+test("fallback completion estimates are independent of text and reasoning fragment size", async () => {
+  for (const apiFormat of ["openai", "ollama"]) {
+    for (const chunks of [["lemon cha"], [..."lemon cha"]]) {
+      const background = loadBackground(() => byteChunks(chunks.map((part) => {
+        if (apiFormat === "ollama") {
+          return JSON.stringify({ message: { content: part, thinking: part } });
+        }
+        return `data: ${JSON.stringify({ choices: [{ delta: { content: part, reasoning_content: part } }] })}`;
+      }).join(apiFormat === "ollama" ? "\n" : "\n\n")));
+      const events = await runStream(background, { endpoint: "http://localhost:11434", model: "test", apiFormat });
+      assert.equal(events.at(-1).meta.completionTokens, 6);
+    }
+  }
 });
 
 test("OpenAI-compatible streams retry rejected usage options but preserve unrelated errors", async () => {
@@ -233,10 +278,9 @@ test("rapid workspace opens reuse the pending tab before its context appears", a
   assert.deepEqual(activated, [5, 8]);
 });
 
-test("background and interface locales have matching keys and background fallback is English", () => {
+test("background and interface locales have matching keys and background fallback is English", async () => {
   const { BG_TEXT, bt, normalizeConfig } = loadBackground();
-  const popup = readFileSync(path.join(root, "popup.js"), "utf8");
-  const uiText = runInNewContext(popup.slice(popup.indexOf("const UI_TEXT"), popup.indexOf("const state =")) + "\nUI_TEXT");
+  const { UI_TEXT: uiText } = await import("../src/ui-text.mjs");
 
   const locales = Object.keys(BG_TEXT).sort();
   assert.deepEqual(locales, Object.keys(uiText).sort());
@@ -303,4 +347,23 @@ test("Kimi reasoning history and OpenAI token fields reach actual stream request
     assert.equal(body.temperature, undefined);
     assert.equal(body.messages[1].reasoning_content, item.keepReasoning ? "Prior reasoning" : undefined);
   }
+});
+
+
+test("workspace failures keep the asynchronous response channel open and preserve the error", async () => {
+  let listener;
+  loadBackground(undefined, {
+    runtime: {
+      onMessage: { addListener(callback) { listener = callback; } },
+      getURL: () => "chrome-extension://local/chat.html",
+      async getContexts() { throw new Error("Workspace context lookup failed"); }
+    }
+  });
+  let keptOpen;
+  const result = await new Promise((resolve) => {
+    keptOpen = listener({ type: "workspace:open-tab" }, {}, resolve);
+  });
+  assert.equal(keptOpen, true);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "Workspace context lookup failed");
 });
