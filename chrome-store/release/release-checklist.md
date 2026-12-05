@@ -6,7 +6,7 @@
 - [x] Verify the Chrome ZIP matches the clean build, contains 25 runtime files, and retains the 0.2.8 permissions.
 - [x] Rebuild and inspect the five store screenshots, with fictional demo content and an empty API key field.
 - [x] Update both READMEs and handoff documents. See [0.2.10 release notes](0.2.10.md).
-- [ ] Upload the ZIP and five screenshots to the Chrome Web Store dashboard and confirm review submission.
+- [x] Upload the ZIP and five screenshots to the Chrome Web Store dashboard and confirm review submission with automatic publication after approval.
 
 ## Version 0.2.8 — November 29, 2026
 
