@@ -6,6 +6,7 @@
 
 - lemon cha 使用原生 HTML、CSS 和 JavaScript，支持构建 Chrome 和 Firefox 扩展。开发遵循 `AGENTS.md` 和 `docs/design.md`。
 - `package.json`、`manifest.json` 和两套构建均为 **0.2.10**，发布分支为 `codex/release-0.2.10`。0.2.9 为此前的本地准备版。0.2.10 的 ZIP、校验摘要和发布状态见 [发布记录](chrome-store/release/0.2.10.md)。
+- **2026-12-05**，Chrome 商店确认收到 0.2.10 安装包和五张新截图的审核提交。已启用审核通过后自动发布，提交前后台显示公开版本为 0.2.8。源码已通过 [PR #10](https://github.com/Greatub/lemon-cha/pull/10) 合入 `main`，相同 ZIP 见 [GitHub Release v0.2.10](https://github.com/Greatub/lemon-cha/releases/tag/v0.2.10)。
 - 2026-11-29 提交 0.2.8 时，商店公开页显示 0.2.7。商店已接收 0.2.8 ZIP 和五张截图，并启用审核通过后自动发布。历史详情见 [0.2.8 发布记录](chrome-store/release/0.2.8.md) 和 [发布清单](chrome-store/release/release-checklist.md)。
 
 ## 0.2.10 第一、第二阶段
@@ -64,7 +65,6 @@
 - 独立临时 Chrome 验证过八语言预设、取消/预览、键盘/鼠标反馈、桌面与 320/400px 侧栏、高度稳定、模型列表去重与独立配置切换。
 - 未进行真实付费服务请求或本地 Ollama 实机测试；不要将 fixture 模拟切换描述为所有服务实测通过。
 - 每次开始检查 git 分支与状态，使用 `codex/` 功能分支；不得直接在 main 开发。发布须保证源码、manifest 版本、Release ZIP 与商店包一致。
-- 当前工作在本地发布准备分支。打包、推送、GitHub Release 与商店提交按发布流程单独执行。
 - 工作区另有两张中文文件名历史 PNG，未跟踪且未包含在发布 ZIP。本地 dist 中仍可见旧 ZIP；不要把过去的清理意图当作已经清理完成，也不要擅自删除。
 - 打开 Chrome 商店时若要求重新登录，由用户自行输入密码及完成验证；不要索要密码或从浏览器资料提取密钥。
 

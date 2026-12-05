@@ -8,4 +8,4 @@ Captured December 5, 2026 from the Chrome build in an isolated temporary browser
 4. `settings-models-1280x800.jpg` — current DeepSeek configuration; API key is empty.
 5. `side-panel-1280x800.jpg` — actual extension UI captured at 400×800, composed at native size beside a fictional reading page on the required store canvas. This illustrates working alongside a page; it does not imply automatic page extraction.
 
-Both READMEs use this gallery. These are the five images prepared for the 0.2.10 Chrome Web Store submission.
+Both READMEs use this gallery. These five images were submitted with 0.2.10 for Chrome Web Store review on December 5, 2026.
